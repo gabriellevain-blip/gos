@@ -33,7 +33,7 @@ La session XFCE sert de base technique, mais son bureau et son panneau d'origine
 
 La session utilisateur lance automatiquement `gos-shell`, un bureau GTK natif. Il reprend le thème bleu nuit, le logo GOS, les raccourcis, le menu Démarrer, une barre inférieure, les boutons des fenêtres ouvertes, l'horloge et l'accès rapide. Les panneaux et le bureau XFCE d'origine sont masqués pour éviter un double bureau ; XFWM reste le gestionnaire de fenêtres qui affiche les applications Linux natives.
 
-Applications fournies : Fichiers (Thunar), Paramètres XFCE, Bloc-notes (Mousepad), Calculatrice (Galculator), Calendrier (Orage), Platinium (Firefox ESR), Terminal, Gestionnaire de tâches, GOS Apps et GOS Update.
+Applications fournies : Fichiers (Thunar), centre de Paramètres GOS (écran, clavier, souris, Bluetooth, imprimantes, son, réseau, batterie), Bloc-notes (Mousepad), Calculatrice (Galculator), Calendrier (Orage), Platinium (Firefox ESR), Terminal, Gestionnaire de tâches, GOS Apps et GOS Update.
 
 ### GOS Apps et format .gos
 
