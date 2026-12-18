@@ -1,0 +1,9 @@
+[Default Applications]
+application/x-ms-dos-executable=gos-exe.desktop
+application/x-msdownload=gos-exe.desktop
+application/vnd.microsoft.portable-executable=gos-exe.desktop
+
+[Added Associations]
+application/x-ms-dos-executable=gos-exe.desktop;
+application/x-msdownload=gos-exe.desktop;
+application/vnd.microsoft.portable-executable=gos-exe.desktop;
