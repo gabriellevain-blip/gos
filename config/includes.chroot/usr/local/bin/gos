@@ -96,6 +96,7 @@ case "${1:-help}" in
     echo "  gos status          Informations sur GOS"
     echo "  gos update check    Rechercher les mises à jour système"
     echo "  gos update install  Installer les mises à jour (avec confirmation)"
+    echo "  gos app list        Afficher les applications GOS installées"
     echo "  gos app inspect     Vérifier un paquet .gos"
     echo "  gos app install     Installer les fichiers d'un paquet .gos"
     echo "  gos off             Redémarrer et afficher le menu de démarrage si possible"
