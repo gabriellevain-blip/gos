@@ -1,11 +1,7 @@
 name: Construire GOS ISO
 
 on:
-  # Une ISO n'est construite que sur demande explicite.
-  # Les évolutions des applications et outils GOS ne doivent pas déclencher
-  # une reconstruction de l'image à chaque commit.
   workflow_dispatch:
-  # Une nouvelle ISO est construite uniquement quand le fichier de déclenchement dédié change.
   push:
     paths:
       - "release.trigger"
@@ -37,7 +33,16 @@ jobs:
                 squashfs-tools xorriso isolinux syslinux-common \
                 grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ca-certificates
 
-              mkdir -p config/includes.binary/EFI/GOS\n              grub-mkstandalone \\\n                --format=x86_64-efi \\\n                --modules="part_gpt part_msdos ntfs fat iso9660 loopback search search_fs_file linux normal" \\\n                --locales="" --fonts="" \\\n                --output=config/includes.binary/EFI/GOS/GOSBOOT.EFI \\\n                "boot/grub/grub.cfg=windows/grub.cfg"\n              test -s config/includes.binary/EFI/GOS/GOSBOOT.EFI\n\n              chmod +x config/includes.chroot/usr/local/bin/gos
+              mkdir -p config/includes.binary/EFI/GOS
+              grub-mkstandalone \
+                --format=x86_64-efi \
+                --modules="part_gpt part_msdos ntfs fat iso9660 loopback search search_fs_file linux normal" \
+                --locales="" --fonts="" \
+                --output=config/includes.binary/EFI/GOS/GOSBOOT.EFI \
+                "boot/grub/grub.cfg=windows/grub.cfg"
+              test -s config/includes.binary/EFI/GOS/GOSBOOT.EFI
+
+              chmod +x config/includes.chroot/usr/local/bin/gos
               find config/hooks/normal -type f -name "*.hook.chroot" -exec chmod +x {} +
 
               lb config \
@@ -53,7 +58,8 @@ jobs:
 
               mkdir -p output
               find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
-              test -s output/GOS-V1-amd64.iso\n              xorriso -indev output/GOS-V1-amd64.iso -find /EFI/GOS/GOSBOOT.EFI -print | grep -q GOSBOOT.EFI
+              test -s output/GOS-V1-amd64.iso
+              xorriso -indev output/GOS-V1-amd64.iso -find /EFI/GOS/GOSBOOT.EFI -print | grep -q GOSBOOT.EFI
             '
 
       - name: Publier l'ISO en artefact
