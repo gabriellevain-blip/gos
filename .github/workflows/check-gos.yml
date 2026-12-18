@@ -10,7 +10,8 @@ on:
       - "config/hooks/normal/**"
       - "config/includes.chroot/etc/skel/**"
       - "config/package-lists/gos.list.chroot"
-      - "windows/**"\n      - ".github/workflows/check-gos.yml"
+      - "windows/**"
+      - ".github/workflows/check-gos.yml"
   pull_request:
     paths:
       - "config/includes.chroot/usr/local/bin/gos"
@@ -18,6 +19,7 @@ on:
       - "config/hooks/normal/**"
       - "config/includes.chroot/etc/skel/**"
       - "config/package-lists/gos.list.chroot"
+      - "windows/**"
 
 permissions:
   contents: read
@@ -47,7 +49,15 @@ jobs:
               compile(path.read_text(encoding="utf-8"), str(path), "exec")
               print("OK:", filename)
           PY
-      - name: Vérifier la syntaxe PowerShell\n        shell: pwsh\n        run: |\n          $tokens = $null\n          $errors = $null\n          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/windows/GOS-Check.ps1", [ref]$tokens, [ref]$errors) | Out-Null\n          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }\n          Write-Host "PowerShell OK: windows/GOS-Check.ps1"\n      - name: Vérifier les scripts shell
+      - name: Vérifier la syntaxe PowerShell
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/windows/GOS-Check.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+          Write-Host "PowerShell OK: windows/GOS-Check.ps1"
+      - name: Vérifier les scripts shell
         run: |
           bash -n config/includes.chroot/usr/local/bin/gos
           sh -n config/hooks/normal/0200-gos-permissions.hook.chroot
