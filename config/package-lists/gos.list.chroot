@@ -41,6 +41,10 @@ firmware-iwlwifi
 fonts-dejavu
 fonts-noto
 python3
+orage
+galculator
+gir1.2-gtk-3.0
+python3-gi
 curl
 wget
 git
