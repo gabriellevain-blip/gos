@@ -7,3 +7,5 @@ GOS installer preparation assistant added; read-only disk inventory; installatio
 GOS installer diagnostics improved: read-only partition inventory, unallocated-space scan, Windows and EFI detection.
 
 Experimental GOS UEFI no-USB bootloader bundled in ISO; Windows boot setup script gated by checks and explicit confirmation.
+
+GOS UEFI ISO bootloader and guarded Windows install/rollback scripts updated; rebuild with corrected ISO verification.
