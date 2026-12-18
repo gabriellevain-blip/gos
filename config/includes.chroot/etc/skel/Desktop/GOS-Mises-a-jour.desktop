@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Mises à jour
+Comment=Rechercher et installer les mises à jour GOS
+Exec=gos-update
+Icon=system-software-update
+Terminal=false
+Categories=System;
