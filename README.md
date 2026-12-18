@@ -110,3 +110,14 @@ Un thème Plymouth GOS bleu nuit a été ajouté à l'image, avec le logo textue
 ### Applications Windows (.exe)
 
 GOS fournit Wine pour permettre de lancer certains programmes Windows. Après téléchargement dans Platinium, l'utilisateur peut ouvrir le dossier Téléchargements puis double-cliquer sur un fichier .exe : le type de fichier est associé à « Ouvrir avec Wine (GOS) ». GOS demande une confirmation avant chaque lancement. Wine n'est pas une machine virtuelle et la compatibilité n'est pas garantie ; certains logiciels, pilotes, jeux ou installateurs peuvent ne pas fonctionner. Les exécutables téléchargés depuis Internet doivent être considérés comme potentiellement dangereux : ne lance que des fichiers provenant d'une source fiable. Cette fonction est indépendante de GOS Apps et du format natif .gos.
+
+
+## Stockage persistant sur clé USB
+
+Le démarrage Live accepte maintenant l'option `persistence` de live-boot. Pour conserver les fichiers et les changements entre les redémarrages, la clé USB doit aussi contenir une partition de stockage distincte, formatée en ext4 et portant l'étiquette `persistence`. À la racine de cette partition, créer un fichier texte nommé `persistence.conf` contenant exactement :
+
+```text
+/ union
+```
+
+L'option de démarrage seule ne crée pas cette partition. Sans elle, la session reste temporaire. La préparation de cette partition doit être faite après vérification de la taille réelle de l'ISO et de l'espace libre restant sur la clé. Ne jamais modifier les partitions du disque interne Windows. Le support des mises à jour GOS en ligne sera activé seulement après validation de ce mode persistant et mise en place d'un mécanisme de mise à jour vérifié ; cette étape ne prétend pas encore fournir un updater complet.
