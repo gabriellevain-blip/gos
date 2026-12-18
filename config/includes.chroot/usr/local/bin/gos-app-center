@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Centre local des applications GOS (.gos)."""
+import json
+from pathlib import Path
+import subprocess
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+APPS = Path.home() / ".local/share/gos/apps"
+
+class AppCenter(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="GOS Apps")
+        self.set_default_size(650, 430)
+        self.set_border_width(16)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        title = Gtk.Label()
+        title.set_markup('<span size="xx-large" weight="bold">GOS Apps</span>')
+        title.set_halign(Gtk.Align.START)
+        root.pack_start(title, False, False, 0)
+        desc = Gtk.Label(label="Gère les applications .gos installées sur cet ordinateur.")
+        desc.set_halign(Gtk.Align.START)
+        root.pack_start(desc, False, False, 0)
+
+        self.store = Gtk.ListStore(str, str, str)
+        self.view = Gtk.TreeView(model=self.store)
+        for index, label in enumerate(("Application", "Version", "Identifiant")):
+            renderer = Gtk.CellRendererText()
+            column = Gtk.TreeViewColumn(label, renderer, text=index)
+            self.view.append_column(column)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_vexpand(True)
+        scroll.add(self.view)
+        root.pack_start(scroll, True, True, 0)
+
+        buttons = Gtk.Box(spacing=8)
+        install = Gtk.Button(label="＋ Installer un fichier .gos")
+        install.connect("clicked", self.install_package)
+        run = Gtk.Button(label="▶ Lancer")
+        run.connect("clicked", self.run_selected)
+        remove = Gtk.Button(label="Désinstaller")
+        remove.connect("clicked", self.remove_selected)
+        refresh = Gtk.Button(label="Actualiser")
+        refresh.connect("clicked", lambda _b: self.refresh())
+        for button in (install, run, remove, refresh):
+            buttons.pack_start(button, False, False, 0)
+        root.pack_start(buttons, False, False, 0)
+
+        self.status = Gtk.Label(label="Les applications téléchargées doivent provenir d'une source fiable.")
+        self.status.set_halign(Gtk.Align.START)
+        self.status.set_line_wrap(True)
+        root.pack_start(self.status, False, False, 0)
+        self.add(root)
+        self.refresh()
+
+    def refresh(self):
+        self.store.clear()
+        if not APPS.is_dir():
+            return
+        for folder in sorted(APPS.iterdir()):
+            manifest_path = folder / "manifest.json"
+            if not folder.is_dir() or not manifest_path.is_file():
+                continue
+            try:
+                data = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.store.append([data.get("name", folder.name), data.get("version", "?"), folder.name])
+            except (OSError, json.JSONDecodeError):
+                self.store.append(["Application illisible", "?", folder.name])
+
+    def selected_id(self):
+        model, iterator = self.view.get_selection().get_selected()
+        return model[iterator][2] if iterator else None
+
+    def install_package(self, _button):
+        dialog = Gtk.FileChooserDialog(title="Choisir un paquet GOS", parent=self,
+            action=Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons("Annuler", Gtk.ResponseType.CANCEL, "Ouvrir", Gtk.ResponseType.OK)
+        filt = Gtk.FileFilter()
+        filt.set_name("Applications GOS (*.gos)")
+        filt.add_pattern("*.gos")
+        dialog.add_filter(filt)
+        if dialog.run() == Gtk.ResponseType.OK:
+            path = dialog.get_filename()
+            result = subprocess.run(["gos", "app", "install", path], capture_output=True, text=True)
+            self.status.set_text(result.stdout.strip() or result.stderr.strip() or "Installation terminée.")
+            self.refresh()
+        dialog.destroy()
+
+    def run_selected(self, _button):
+        app_id = self.selected_id()
+        if not app_id:
+            self.status.set_text("Sélectionne d'abord une application.")
+            return
+        dialog = Gtk.MessageDialog(transient_for=self, flags=0,
+            message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Lancer cette application ?")
+        dialog.format_secondary_text("Une application .gos peut exécuter du code sur cet ordinateur. Ne lance que des paquets de confiance.")
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.OK:
+            subprocess.Popen(["xfce4-terminal", "--title=GOS - application", "--command=gos app run " + app_id])
+
+    def remove_selected(self, _button):
+        app_id = self.selected_id()
+        if not app_id:
+            self.status.set_text("Sélectionne d'abord une application.")
+            return
+        dialog = Gtk.MessageDialog(transient_for=self, flags=0,
+            message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Désinstaller cette application ?")
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.OK:
+            result = subprocess.run(["gos", "app", "uninstall", app_id], input="o\n", capture_output=True, text=True)
+            self.status.set_text(result.stdout.strip() or result.stderr.strip() or "Désinstallation terminée.")
+            self.refresh()
+
+if __name__ == "__main__":
+    window = AppCenter()
+    window.connect("destroy", Gtk.main_quit)
+    window.show_all()
+    Gtk.main()
