@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bureau GOS
+Comment=Démarrer le bureau natif GOS
+Exec=/usr/local/bin/gos-shell
+Terminal=false
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
