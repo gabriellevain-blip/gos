@@ -35,7 +35,7 @@ jobs:
               "config/includes.chroot/usr/local/bin/gos-shell",
               "config/includes.chroot/usr/local/bin/gos-app-center",
               "config/includes.chroot/usr/local/bin/gos-update",
-              "config/includes.chroot/usr/local/bin/gos-creator",
+              "config/includes.chroot/usr/local/bin/gos-creator",\n              "config/includes.chroot/usr/local/bin/gos-settings",
           ]
           for filename in files:
               path = Path(filename)
@@ -45,7 +45,7 @@ jobs:
       - name: Vérifier les scripts shell
         run: |
           bash -n config/includes.chroot/usr/local/bin/gos
-          sh -n config/hooks/normal/0200-gos-permissions.hook.chroot
+          sh -n config/hooks/normal/0200-gos-permissions.hook.chroot\n          sh -n config/hooks/normal/0400-gos-plymouth.hook.chroot
       - name: Vérifier les fichiers XML et les raccourcis
         run: |
           python3 - <<'PY'
