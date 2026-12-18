@@ -2,8 +2,8 @@
 Version=1.0
 Type=Application
 Name=GOS Apps
-Comment=Ouvrir le dossier des applications GOS installées
-Exec=sh -c 'mkdir -p "$HOME/.local/share/gos/apps"; thunar "$HOME/.local/share/gos/apps"'
+Comment=Installer et gérer les applications GOS
+Exec=gos-app-center
 Icon=applications-internet
 Terminal=false
 Categories=System;
