@@ -4,6 +4,12 @@ live-config
 live-config-systemd
 xfce4
 xfce4-goodies
+xfce4-terminal
+mousepad
+xfce4-taskmanager
+xfce4-power-manager
+xfce4-notifyd
+ristretto
 lightdm
 network-manager
 network-manager-gnome
