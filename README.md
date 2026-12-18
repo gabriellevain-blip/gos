@@ -29,6 +29,32 @@ La session XFCE est configurée pour reprendre les repères visuels de GOS V1.3 
 
 Le raccourci **GOS Apps** ouvre pour le moment le dossier local des paquets GOS installés ; la boutique avec catalogue administré n'est pas encore implémentée. Cette étape rapproche l'apparence de la référence V1.3 sans faire passer XFCE pour un bureau GOS entièrement réécrit.
 
+## Bureau natif GOS et applications
+
+La session utilisateur lance automatiquement `gos-shell`, un bureau GTK natif. Il reprend le thème bleu nuit, le logo GOS, les raccourcis, le menu Démarrer, une barre inférieure, les boutons des fenêtres ouvertes, l'horloge et l'accès rapide. Les panneaux et le bureau XFCE d'origine sont masqués pour éviter un double bureau ; XFWM reste le gestionnaire de fenêtres qui affiche les applications Linux natives.
+
+Applications fournies : Fichiers (Thunar), Paramètres XFCE, Bloc-notes (Mousepad), Calculatrice (Galculator), Calendrier (Orage), Platinium (Firefox ESR), Terminal, Gestionnaire de tâches, GOS Apps et GOS Update.
+
+### GOS Apps et format .gos
+
+Le gestionnaire graphique `gos-app-center` permet de choisir un fichier `.gos`, l'installer, lancer une application ou la désinstaller. Un paquet est une archive ZIP contenant `manifest.json` (champs `id`, `name`, `version`, `description`) et éventuellement un champ `entrypoint` pointant vers le programme à lancer. Le point de lancement est exécuté uniquement après confirmation explicite. Les commandes disponibles sont :
+
+- `gos app list`
+- `gos app inspect fichier.gos`
+- `gos app install fichier.gos`
+- `gos app run identifiant`
+- `gos app uninstall identifiant`
+
+**Sécurité :** les paquets .gos ne sont pas encore signés et il n'existe pas encore de catalogue distant administré. Un paquet peut exécuter du code avec les droits de l'utilisateur : ne lance que des fichiers de confiance. La boutique avec publication réservée aux administrateurs, la vérification cryptographique et l'isolation des applications restent à réaliser.
+
+### GOS Update
+
+L'application graphique GOS Update ouvre les commandes de mise à jour dans un terminal afin que les demandes d'autorisation restent visibles. Pour le moment, elle utilise les dépôts APT de Debian via `gos update check` et `gos update install`. Elle ne fournit pas encore un serveur central de versions GOS, des mises à jour signées des applications .gos, un historique GOS ou un mécanisme de retour arrière. En session Live USB, les mises à jour système sont refusées car elles ne seraient pas conservées.
+
+### Limites actuelles de cette étape
+
+Cette version est un premier bureau natif GOS construit au-dessus de XFCE/Linux, pas encore un système entièrement indépendant. Le gestionnaire de fenêtres XFWM et plusieurs applications restent des composants Linux standards. Le compte utilisateur, la persistance USB/installation, GosCreator, le magasin distant administré, la signature des paquets et le mécanisme de mise à jour GOS indépendant restent à développer. Aucune partition Windows ni entrée UEFI n'est modifiée par cette mise à jour.
+
 ## Vision de GOS V2
 
 L’objectif est de créer une expérience GOS complète, avec sa propre interface, ses applications, ses paramètres et ses outils. Linux restera la base technique qui gère le noyau et le matériel, mais l’utilisateur devra retrouver un environnement GOS cohérent plutôt qu’un bureau Debian générique. Cette évolution sera développée progressivement à partir de la base amorçable V1.
