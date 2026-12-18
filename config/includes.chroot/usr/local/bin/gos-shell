@@ -30,7 +30,7 @@ APPS = [
 
 CSS = b"""
 * { font-family: 'Segoe UI', 'Noto Sans', sans-serif; }
-window.gos-desktop { background: #101827; color: #f4f6fb; }
+window.gos-desktop { background-color: #101827; background-image: url('file:///usr/share/backgrounds/gos-wallpaper.svg'); background-repeat: no-repeat; background-position: center; color: #f4f6fb; }
 .gos-title { color: #ffffff; font-size: 30px; font-weight: 700; }
 .gos-subtitle { color: #d4deed; font-size: 13px; }
 .gos-icon { color: #f4f6fb; background: transparent; border: 1px solid transparent; border-radius: 12px; padding: 8px; }
