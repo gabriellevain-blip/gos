@@ -7,6 +7,7 @@ chmod 0755 /usr/local/bin/gos-shell
 chmod 0755 /usr/local/bin/gos-app-center
 chmod 0755 /usr/local/bin/gos-update
 chmod 0755 /usr/local/bin/gos-creator
+chmod 0755 /usr/local/bin/gos-settings
 
 if [ -d /etc/skel/Desktop ]; then
   find /etc/skel/Desktop -maxdepth 1 -type f -name '*.desktop' -exec chmod 0755 {} \;
