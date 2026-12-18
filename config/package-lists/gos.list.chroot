@@ -18,6 +18,9 @@ network-manager-gnome
 sudo
 dbus-x11
 firefox-esr
+# Compatibilité avec les applications Windows
+wine
+wine64
 pipewire
 pipewire-audio
 wireplumber
