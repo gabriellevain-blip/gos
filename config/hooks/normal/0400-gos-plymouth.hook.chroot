@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+THEME_DIR="/usr/share/plymouth/themes/gos"
+if [ -f "$THEME_DIR/gos.plymouth" ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  plymouth-set-default-theme gos
+  mkdir -p /etc/plymouth
+  printf '[Daemon]\nTheme=gos\nShowDelay=0\n' > /etc/plymouth/plymouthd.conf
+  # Rebuild only initramfs images that already exist in the build chroot.
+  if ls /boot/initrd.img-* >/dev/null 2>&1; then
+    update-initramfs -u -k all
+  fi
+fi
