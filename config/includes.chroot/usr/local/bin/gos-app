@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Prototype sûr du gestionnaire de paquets GOS (.gos).
+V1 : inspection et copie des fichiers de données uniquement. Aucun code n'est exécuté.
+"""
+import argparse
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import sys
+import zipfile
+
+APPS_DIR = Path.home() / ".local/share/gos/apps"
+MAX_TOTAL = 100 * 1024 * 1024
+MAX_FILES = 2000
+APP_ID = re.compile(r"^[a-z0-9][a-z0-9.-]{1,63}$")
+
+
+def read_package(path):
+    package = Path(path)
+    if package.suffix.lower() != ".gos":
+        raise ValueError("Le fichier doit porter l'extension .gos.")
+    with zipfile.ZipFile(package) as archive:
+        entries = archive.infolist()
+        if len(entries) > MAX_FILES:
+            raise ValueError("Paquet refusé : trop de fichiers.")
+        total = sum(item.file_size for item in entries)
+        if total > MAX_TOTAL:
+            raise ValueError("Paquet refusé : taille décompressée supérieure à 100 Mo.")
+        names = set()
+        for item in entries:
+            name = item.filename
+            relative = PurePosixPath(name)
+            mode = (item.external_attr >> 16) & 0xFFFF
+            if relative.is_absolute() or ".." in relative.parts or not name or "\\\\" in name:
+                raise ValueError("Paquet refusé : chemin de fichier non sûr.")
+            if mode and (mode & 0o170000) == 0o120000:
+                raise ValueError("Paquet refusé : liens symboliques interdits.")
+            if name in names:
+                raise ValueError("Paquet refusé : fichier présent plusieurs fois.")
+            names.add(name)
+        if "manifest.json" not in names:
+            raise ValueError("manifest.json est absent.")
+        manifest = json.loads(archive.read("manifest.json"))
+        required = ("id", "name", "version", "description")
+        if not isinstance(manifest, dict) or any(not isinstance(manifest.get(k), str) or not manifest[k].strip() for k in required):
+            raise ValueError("Le manifeste doit contenir id, name, version et description.")
+        if not APP_ID.fullmatch(manifest["id"]):
+            raise ValueError("Identifiant invalide : minuscules, chiffres, points et tirets uniquement.")
+        return archive, manifest, entries
+
+
+def inspect(path):
+    with zipfile.ZipFile(path) as archive:
+        # Réutilise toutes les validations avant d'afficher les métadonnées.
+        archive.close()
+    archive, manifest, entries = read_package(path)
+    archive.close()
+    print(f'{manifest["name"]} ({manifest["id"]})')
+    print(f'Version : {manifest["version"]}')
+    print(f'Description : {manifest["description"]}')
+    print(f"Fichiers : {len(entries)}")
+    print("Sécurité : paquet non signé ; son code ne sera pas exécuté par cette version.")
+
+
+def install(path):
+    archive, manifest, entries = read_package(path)
+    destination = APPS_DIR / manifest["id"]
+    if destination.exists():
+        raise ValueError("Cette application est déjà installée. La mise à jour sera ajoutée dans une prochaine version.")
+    staging = APPS_DIR / (manifest["id"] + ".installing")
+    APPS_DIR.mkdir(parents=True, exist_ok=True)
+    if staging.exists():
+        import shutil
+        shutil.rmtree(staging)
+    staging.mkdir()
+    try:
+        for item in entries:
+            if item.is_dir():
+                continue
+            target = staging.joinpath(*PurePosixPath(item.filename).parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(item) as source, target.open("wb") as output:
+                while True:
+                    chunk = source.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    output.write(chunk)
+        (staging / "INSTALLATION-GOS.txt").write_text(
+            "Application copiée par le prototype GOS.\n"
+            "Ce paquet n'est pas encore exécutable. Vérification de signature et moteur d'applications à venir.\n",
+            encoding="utf-8",
+        )
+        staging.rename(destination)
+    except Exception:
+        import shutil
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    print(f'Application installée dans : {destination}')
+    print("Attention : les fichiers sont installés, mais l'application ne peut pas encore être lancée.")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="gos-app", description="Gestionnaire expérimental de paquets GOS")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_inspect = sub.add_parser("inspect", help="Vérifier et afficher un paquet .gos")
+    p_inspect.add_argument("file")
+    p_install = sub.add_parser("install", help="Copier les fichiers d'un paquet .gos sans exécuter son code")
+    p_install.add_argument("file")
+    args = parser.parse_args()
+    try:
+        if args.command == "inspect":
+            inspect(args.file)
+        else:
+            install(args.file)
+    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as error:
+        print(f"Erreur : {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
