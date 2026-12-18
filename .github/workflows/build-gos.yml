@@ -34,7 +34,7 @@ jobs:
                 grub-pc-bin grub-efi-amd64-bin mtools dosfstools ca-certificates
 
               chmod +x config/includes.chroot/usr/local/bin/gos
-              find config/hooks/normal -type f -name "*.hook.chroot" -exec chmod +x {} \\\;
+              find config/hooks/normal -type f -name "*.hook.chroot" -exec chmod +x {} +
 
               lb config \
                 --distribution trixie \
