@@ -22,7 +22,7 @@ APPS = [
     ("Calculatrice", "🧮", ["galculator"]),
     ("Calendrier", "📅", ["orage"]),
     ("Platinium", "🌐", ["firefox-esr"]),
-    ("GOS Apps", "🛍️", ["gos", "app", "list"]),
+    ("GOS Apps", "🛍️", ["gos-app-center"]),
     ("Terminal", "⌨️", ["xfce4-terminal"]),
     ("Gestionnaire de tâches", "📊", ["xfce4-taskmanager"]),
 ]
