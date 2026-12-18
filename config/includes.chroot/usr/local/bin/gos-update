@@ -46,17 +46,11 @@ class Updater(Gtk.Window):
         buffer.set_text(text)
 
     def execute(self, command):
-        self.write("Opération en cours…\n")
-        def worker():
-            try:
-                result = subprocess.run(command, capture_output=True, text=True, timeout=900)
-                output = (result.stdout or "") + (result.stderr or "")
-                if not output:
-                    output = "Opération terminée."
-                GLib.idle_add(self.write, output)
-            except Exception as error:
-                GLib.idle_add(self.write, "Erreur : " + str(error))
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            subprocess.Popen(["xfce4-terminal", "--title=GOS Update", "--command=" + " ".join(command)])
+            self.write("Le terminal GOS Update est ouvert. Suis les instructions affichées dans cette fenêtre.\\n")
+        except OSError as error:
+            self.write("Impossible d'ouvrir le terminal : " + str(error))
 
     def confirm_install(self, _button):
         dialog = Gtk.MessageDialog(transient_for=self, flags=0,
