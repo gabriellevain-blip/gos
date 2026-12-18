@@ -25,9 +25,9 @@ GOS V1 est une première image Debian Live personnalisée, amorçable depuis une
 
 ## Interface GOS amorcée dans la V1
 
-La session XFCE est configurée pour reprendre les repères visuels de GOS V1.3 : fond bleu nuit avec logo GOS, raccourcis de bureau en français, barre des tâches XFCE en bas, menu d'applications et paramètres système. Les raccourcis ouvrent les applications Linux natives correspondantes (Fichiers avec Thunar, Bloc-notes avec Mousepad, Platinium avec Firefox ESR et Paramètres avec le gestionnaire XFCE).
+La session XFCE sert de base technique, mais son bureau et son panneau d'origine sont masqués au profit du shell GTK natif GOS. Le shell reprend les repères visuels de GOS V1.3 : fond bleu nuit avec logo GOS, sept raccourcis principaux en français, menu Démarrer, barre inférieure, fenêtres ouvertes, horloge et accès rapide. XFWM reste le gestionnaire de fenêtres ; les raccourcis lancent des applications Linux natives.
 
-Le raccourci **GOS Apps** ouvre pour le moment le dossier local des paquets GOS installés ; la boutique avec catalogue administré n'est pas encore implémentée. Cette étape rapproche l'apparence de la référence V1.3 sans faire passer XFCE pour un bureau GOS entièrement réécrit.
+**GOS Apps** ouvre maintenant le gestionnaire natif qui permet d'installer, lancer et désinstaller des paquets .gos locaux ; la boutique distante avec catalogue administré n'est pas encore implémentée. Cette étape rapproche l'apparence de la référence V1.3 sans faire passer XFCE pour un bureau GOS entièrement réécrit.
 
 ## Bureau natif GOS et applications
 
@@ -59,7 +59,7 @@ Cette première version ne prétend pas prendre en charge tous les langages : l'
 
 ### Limites actuelles de cette étape
 
-Cette version est un premier bureau natif GOS construit au-dessus de XFCE/Linux, pas encore un système entièrement indépendant. Le gestionnaire de fenêtres XFWM et plusieurs applications restent des composants Linux standards. Le compte utilisateur, la persistance USB/installation, GosCreator, le magasin distant administré, la signature des paquets et le mécanisme de mise à jour GOS indépendant restent à développer. Aucune partition Windows ni entrée UEFI n'est modifiée par cette mise à jour.
+Cette version est un premier bureau natif GOS construit au-dessus de XFCE/Linux, pas encore un système entièrement indépendant. Le gestionnaire de fenêtres XFWM et plusieurs applications restent des composants Linux standards. La persistance USB/installation, la synchronisation de comptes, l'éditeur visuel natif complet, le magasin distant administré, la signature des paquets et le mécanisme de mise à jour GOS indépendant restent à développer. GosCreator est disponible en première version pour HTML/CSS/JavaScript. Aucune partition Windows ni entrée UEFI n'est modifiée par cette mise à jour.
 
 ## Vision de GOS V2
 
