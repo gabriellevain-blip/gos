@@ -102,9 +102,13 @@ Sur une installation persistante de GOS, l'écran de connexion est fourni par Li
 
 Un thème Plymouth GOS bleu nuit a été ajouté à l'image, avec le logo textuel GOS et le message de démarrage. Les paramètres de démarrage Live demandent désormais l'affichage du splash. Son affichage réel dépendra du comportement du firmware et du chargement de Plymouth sur la machine.
 
-## Limites du passage entre GOS et Windows
+## Démarrage depuis Windows sans clé USB — expérimental
 
-`gos off` demande toujours un redémarrage et l'affichage du menu de démarrage lorsque le firmware le permet. Il ne sélectionne pas automatiquement Windows. `gos on` ne peut pas encore être lancé depuis Windows : cela nécessite une intégration Windows dédiée et une configuration de démarrage validée sur la machine. Aucune entrée UEFI ni configuration Windows n'est modifiée automatiquement.
+Le dépôt contient les premiers éléments d'un démarrage de l'ISO depuis le disque interne : un chargeur UEFI GRUB autonome, une configuration de démarrage ISO et des scripts Windows pour vérifier la machine, installer une entrée dans Windows Boot Manager et la retirer. Le chargeur est intégré à la prochaine ISO construite par GitHub Actions.
+
+**Cette méthode n'est pas encore validée sur une machine réelle.** Le chargeur actuel n'est pas signé pour Secure Boot ; le script refuse de procéder si Secure Boot est activé ou si son état est inconnu. Ne désactive pas Secure Boot pour essayer cette version. Le script d'installation touche à la partition EFI et au magasin BCD Windows : ne l'exécute pas avant la validation en machine virtuelle et sur du matériel de test.
+
+La session lancée depuis l'ISO reste une session Live. Elle ne constitue pas encore une installation permanente et le parcours Calamares de conservation de Windows n'est pas activé.
 
 
 ### Applications Windows (.exe)
