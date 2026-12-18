@@ -17,6 +17,10 @@ function Run-BcdEdit([string[]]$Arguments) {
 }
 
 Require-Admin
+Write-Host "ATTENTION : cette operation ajoute GOS au menu de demarrage Windows et copie un fichier dans la partition EFI." -ForegroundColor Yellow
+Write-Host "Elle ne partitionne pas le disque, mais la procedure reste experimentale."
+$confirmation = Read-Host "Tape INSTALLER GOS pour confirmer"
+if ($confirmation -cne 'INSTALLER GOS') { throw "Operation annulee. Aucun changement effectue." }
 if (-not (Test-Path -LiteralPath $IsoPath -PathType Leaf)) { throw "Fichier ISO introuvable : $IsoPath" }
 if ([IO.Path]::GetExtension($IsoPath) -ne '.iso') { throw "Le fichier fourni doit etre une ISO." }
 
@@ -74,6 +78,7 @@ try {
     }
 
     Write-Host "Entree GOS ajoutee au menu Windows Boot Manager." -ForegroundColor Green
+    Write-Host "Identifiant BCD : $guid"
     Write-Host "ISO conservee ici : $targetIso"
     Write-Host "Sauvegarde BCD : $backup"
     Write-Host "Aucune partition n'a ete redimensionnee ou formatee."
