@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Prototype sûr du gestionnaire de paquets GOS (.gos).
-V1 : inspection et copie des fichiers de données uniquement. Aucun code n'est exécuté.
+"""Gestionnaire expérimental de paquets GOS (.gos).
+Les paquets sont copiés comme données : aucun code n'est exécuté dans cette version.
 """
 import argparse
 import json
-import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import sys
 import zipfile
 
@@ -56,25 +56,30 @@ def read_package(path):
 
 def inspect(path):
     archive, manifest, entries = read_package(path)
-    archive.close()
-    print(f'{manifest["name"]} ({manifest["id"]})')
-    print(f'Version : {manifest["version"]}')
-    print(f'Description : {manifest["description"]}')
-    print(f"Fichiers : {len(entries)}")
-    print("Sécurité : paquet non signé ; son code ne sera pas exécuté par cette version.")
+    try:
+        print(f'{manifest["name"]} ({manifest["id"]})')
+        print(f'Version : {manifest["version"]}')
+        print(f'Description : {manifest["description"]}')
+        print(f"Fichiers : {len(entries)}")
+        print("Sécurité : paquet non signé ; son code ne sera pas exécuté par cette version.")
+    finally:
+        archive.close()
 
 
 def install(path):
     archive, manifest, entries = read_package(path)
     destination = APPS_DIR / manifest["id"]
-    if destination.exists():
-        raise ValueError("Cette application est déjà installée. La mise à jour sera ajoutée dans une prochaine version.")
     staging = APPS_DIR / (manifest["id"] + ".installing")
+    backup = APPS_DIR / (manifest["id"] + ".previous")
     APPS_DIR.mkdir(parents=True, exist_ok=True)
+
     if staging.exists():
-        import shutil
         shutil.rmtree(staging)
+    if backup.exists():
+        shutil.rmtree(backup)
+
     staging.mkdir()
+    had_previous = destination.exists()
     try:
         for item in entries:
             if item.is_dir():
@@ -82,23 +87,39 @@ def install(path):
             target = staging.joinpath(*PurePosixPath(item.filename).parts)
             target.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(item) as source, target.open("wb") as output:
-                while True:
-                    chunk = source.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    output.write(chunk)
+                shutil.copyfileobj(source, output)
+
         (staging / "INSTALLATION-GOS.txt").write_text(
             "Application copiée par le prototype GOS.\n"
             "Ce paquet n'est pas encore exécutable. Vérification de signature et moteur d'applications à venir.\n",
             encoding="utf-8",
         )
-        staging.rename(destination)
+
+        if had_previous:
+            destination.rename(backup)
+        try:
+            staging.rename(destination)
+        except Exception:
+            if had_previous and backup.exists():
+                backup.rename(destination)
+            raise
+
+        if backup.exists():
+            shutil.rmtree(backup)
     except Exception:
-        import shutil
-        shutil.rmtree(staging, ignore_errors=True)
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        if had_previous and backup.exists() and not destination.exists():
+            backup.rename(destination)
         raise
-    print(f'Application installée dans : {destination}')
-    print("Attention : les fichiers sont installés, mais l'application ne peut pas encore être lancée.")
+    finally:
+        archive.close()
+
+    action = "mise à jour" if had_previous else "installation"
+    print(f'{manifest["name"]} : {action} terminée (version {manifest["version"]}).')
+    print(f"Fichiers enregistrés dans : {destination}")
+    print("Attention : l'application est stockée, mais elle ne peut pas encore être lancée.")
+    print("Les paquets ne sont pas encore signés : n'installe que des fichiers provenant d'une source de confiance.")
 
 
 def main():
@@ -106,7 +127,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     p_inspect = sub.add_parser("inspect", help="Vérifier et afficher un paquet .gos")
     p_inspect.add_argument("file")
-    p_install = sub.add_parser("install", help="Copier les fichiers d'un paquet .gos sans exécuter son code")
+    p_install = sub.add_parser("install", help="Installer ou mettre à jour les fichiers d'un paquet .gos")
     p_install.add_argument("file")
     args = parser.parse_args()
     try:
