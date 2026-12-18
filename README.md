@@ -12,10 +12,14 @@ GOS V1 est une première image Debian Live personnalisée, amorçable depuis une
 ## Commandes GOS
 
 - `gos status` : afficher les informations de la session.
+- `gos update check` : rechercher les mises à jour système sans les installer.
+- `gos update install` : installer les mises à jour système après confirmation.
 - `gos app inspect fichier.gos` : vérifier les métadonnées d’un paquet GOS.
 - `gos app install fichier.gos` : copier un paquet dans l’espace utilisateur sans exécuter son code.
 - `gos off` : demander un redémarrage et afficher le menu de démarrage du PC si le firmware le prend en charge.
 - `gos on` : afficher l’état actuel de la fonction de démarrage depuis Windows.
+
+**Mises à jour V1 :** les commandes de mise à jour système sont préparées pour une installation persistante de GOS. Elles détectent la session Live actuelle et refusent d'y modifier le système. Comme la V1 est actuellement démarrée en Live depuis la clé USB, ces commandes ne pourront installer aucune mise à jour avant la création d'un système persistant. Les mises à jour des applications `.gos` et de Gos App seront ajoutées dans une étape suivante.
 
 **Limite de cette V1 :** le basculement automatique entre GOS et Windows n'est pas encore configuré. Il faudra d'abord tester le démarrage USB sur le PC et identifier précisément les entrées UEFI. Ne pas modifier le démarrage Windows ni les partitions pendant cette phase.
 
