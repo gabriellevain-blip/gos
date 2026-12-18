@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Ouvre explicitement les exécutables Windows avec Wine dans GOS."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+def message(kind, title, body):
+    dialog = Gtk.MessageDialog(
+        transient_for=None, flags=0, message_type=kind,
+        buttons=Gtk.ButtonsType.OK, text=title
+    )
+    dialog.format_secondary_text(body)
+    dialog.run()
+    dialog.destroy()
+
+def main():
+    if len(sys.argv) != 2:
+        message(Gtk.MessageType.INFO, "Ouvrir une application Windows",
+                "Double-clique sur un fichier .exe depuis Fichiers ou ouvre-le depuis Platinium.")
+        return 0
+    target = Path(sys.argv[1]).expanduser().resolve()
+    if not target.is_file() or target.suffix.lower() != ".exe":
+        message(Gtk.MessageType.ERROR, "Fichier invalide",
+                "GOS peut ouvrir ici uniquement un fichier .exe existant.")
+        return 2
+    wine = shutil_which("wine")
+    if not wine:
+        message(Gtk.MessageType.ERROR, "Wine indisponible",
+                "La couche de compatibilité Windows n'est pas installée sur ce système.")
+        return 1
+    dialog = Gtk.MessageDialog(
+        transient_for=None, flags=0, message_type=Gtk.MessageType.WARNING,
+        buttons=Gtk.ButtonsType.CANCEL, text="Lancer ce programme Windows ?"
+    )
+    dialog.add_button("Lancer avec Wine", Gtk.ResponseType.ACCEPT)
+    dialog.format_secondary_text(
+        f"{target.name}\n\nUn fichier .exe peut modifier vos fichiers ou compromettre votre ordinateur. "
+        "Ne lance que des programmes provenant d'une source fiable. Wine n'est pas une machine virtuelle "
+        "et ne garantit pas la compatibilité ni l'isolation."
+    )
+    response = dialog.run()
+    dialog.destroy()
+    if response != Gtk.ResponseType.ACCEPT:
+        return 0
+    try:
+        subprocess.Popen([wine, str(target)], cwd=str(target.parent),
+                         start_new_session=True)
+    except OSError as error:
+        message(Gtk.MessageType.ERROR, "Impossible de lancer le programme", str(error))
+        return 1
+    return 0
+
+def shutil_which(command):
+    from shutil import which
+    return which(command)
+
+if __name__ == "__main__":
+    raise SystemExit(main())
