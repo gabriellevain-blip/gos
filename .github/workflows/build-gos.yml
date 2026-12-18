@@ -1,12 +1,10 @@
 name: Construire GOS ISO
 
 on:
+  # Une ISO n'est construite que sur demande explicite.
+  # Les évolutions des applications et outils GOS ne doivent pas déclencher
+  # une reconstruction de l'image à chaque commit.
   workflow_dispatch:
-  push:
-    paths:
-      - "config/**"
-      - ".github/workflows/build-gos.yml"
-      - "README.md"
 
 permissions:
   contents: read
