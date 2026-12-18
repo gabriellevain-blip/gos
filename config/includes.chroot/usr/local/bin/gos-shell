@@ -17,7 +17,7 @@ MUTED = "#aab8cc"
 
 APPS = [
     ("Fichiers", "📁", ["thunar"]),
-    ("Paramètres", "⚙️", ["xfce4-settings-manager"]),
+    ("Paramètres", "⚙️", ["gos-settings"]),
     ("Bloc-notes", "📝", ["mousepad"]),
     ("Calculatrice", "🧮", ["galculator"]),
     ("Calendrier", "📅", ["orage"]),
@@ -228,7 +228,7 @@ class GOSDesktop:
 
     def show_quick_menu(self, button):
         menu = Gtk.Menu()
-        self.menu_item(menu, "Paramètres", ["xfce4-settings-manager"])
+        self.menu_item(menu, "Paramètres", ["gos-settings"])
         self.menu_item(menu, "Son", ["pavucontrol"])
         self.menu_item(menu, "Réseau", ["nm-connection-editor"])
         self.menu_item(menu, "Batterie", ["xfce4-power-manager-settings"])
