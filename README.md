@@ -37,7 +37,7 @@ Applications fournies : Fichiers (Thunar), Paramètres XFCE, Bloc-notes (Mousepa
 
 ### GOS Apps et format .gos
 
-Le gestionnaire graphique `gos-app-center` permet de choisir un fichier `.gos`, l'installer, lancer une application ou la désinstaller. Un paquet est une archive ZIP contenant `manifest.json` (champs `id`, `name`, `version`, `description`) et éventuellement un champ `entrypoint` pointant vers le programme à lancer. Le point de lancement est exécuté uniquement après confirmation explicite. Les commandes disponibles sont :
+Le gestionnaire graphique `gos-app-center` affiche les applications installées et le catalogue système administré (`/usr/share/gos/catalog`). Le build embarque déjà `GosCreator.gos` dans ce catalogue. Il permet d'installer un paquet du catalogue ou de choisir un fichier `.gos`, puis de lancer une application ou de la désinstaller. Un paquet est une archive ZIP contenant `manifest.json` (champs `id`, `name`, `version`, `description`) et éventuellement un champ `entrypoint` pointant vers le programme à lancer. Le point de lancement est exécuté uniquement après confirmation explicite. Les commandes disponibles sont :
 
 - `gos app list`
 - `gos app inspect fichier.gos`
