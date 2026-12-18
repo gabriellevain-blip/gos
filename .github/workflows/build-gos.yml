@@ -47,7 +47,7 @@ jobs:
                 --archive-areas "main contrib non-free non-free-firmware" \
                 --debian-installer false \
                 --linux-flavours amd64 \
-                --bootappend-live "boot=live components quiet splash"
+                --bootappend-live "boot=live components quiet splash persistence"
 
               lb build
 
