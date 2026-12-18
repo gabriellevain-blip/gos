@@ -157,6 +157,22 @@ def install(path):
     print("Attention : les paquets ne sont pas signés. N'installe que des fichiers provenant d'une source fiable.")
 
 
+def uninstall(app_id):
+    if not APP_ID.fullmatch(app_id):
+        raise ValueError("Identifiant d'application invalide.")
+    folder = APPS_DIR / app_id
+    manifest_file = folder / "manifest.json"
+    if not folder.is_dir() or not manifest_file.is_file():
+        raise ValueError("Application GOS introuvable.")
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    answer = input(f'Supprimer {manifest.get("name", app_id)} et ses fichiers ? [o/N] ')
+    if answer.lower() not in ("o", "oui", "y", "yes"):
+        print("Désinstallation annulée.")
+        return
+    shutil.rmtree(folder)
+    print("Application désinstallée.")
+
+
 def run_app(app_id):
     if not APP_ID.fullmatch(app_id):
         raise ValueError("Identifiant d'application invalide.")
@@ -188,6 +204,8 @@ def main():
     p_inspect.add_argument("file")
     p_install = sub.add_parser("install", help="Installer ou mettre à jour un paquet .gos")
     p_install.add_argument("file")
+    p_remove = sub.add_parser("uninstall", help="Désinstaller une application")
+    p_remove.add_argument("app_id")
     p_run = sub.add_parser("run", help="Lancer une application après confirmation")
     p_run.add_argument("app_id")
     args = parser.parse_args()
@@ -198,6 +216,8 @@ def main():
             inspect(args.file)
         elif args.command == "install":
             install(args.file)
+        elif args.command == "uninstall":
+            uninstall(args.app_id)
         else:
             run_app(args.app_id)
     except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as error:
