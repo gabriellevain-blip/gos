@@ -14,47 +14,43 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    container:
-      image: debian:trixie
     timeout-minutes: 180
     steps:
       - name: Récupérer le projet
         uses: actions/checkout@v4
 
-      - name: Installer les outils Debian de création ISO
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            live-build \
-            debootstrap \
-            debian-archive-keyring \
-            squashfs-tools \
-            xorriso \
-            isolinux \
-            syslinux-common \
-            grub-pc-bin \
-            grub-efi-amd64-bin \
-            mtools \
-            dosfstools \
-            ca-certificates
+      - name: Vérifier Docker
+        run: docker version
 
-      - name: Configurer GOS Live
+      - name: Construire GOS dans Debian avec les permissions de montage
         run: |
-          chmod +x config/includes.chroot/usr/local/bin/gos
-          lb config \
-            --distribution trixie \
-            --architectures amd64 \
-            --binary-images iso-hybrid \
-            --archive-areas "main contrib non-free non-free-firmware" \
-            --debian-installer false \
-            --linux-flavours amd64
+          docker run --privileged --rm \
+            --volume "$GITHUB_WORKSPACE:/work" \
+            --workdir /work \
+            debian:trixie \
+            bash -euxo pipefail -c '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                live-build debootstrap debian-archive-keyring \
+                squashfs-tools xorriso isolinux syslinux-common \
+                grub-pc-bin grub-efi-amd64-bin mtools dosfstools ca-certificates
 
-      - name: Construire l'image ISO
-        run: |
-          lb build
-          mkdir -p output
-          find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
-          test -s output/GOS-V1-amd64.iso
+              chmod +x config/includes.chroot/usr/local/bin/gos
+
+              lb config \
+                --distribution trixie \
+                --architectures amd64 \
+                --binary-images iso-hybrid \
+                --archive-areas "main contrib non-free non-free-firmware" \
+                --debian-installer false \
+                --linux-flavours amd64
+
+              lb build
+
+              mkdir -p output
+              find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
+              test -s output/GOS-V1-amd64.iso
+            '
 
       - name: Publier l'ISO en artefact
         uses: actions/upload-artifact@v4
