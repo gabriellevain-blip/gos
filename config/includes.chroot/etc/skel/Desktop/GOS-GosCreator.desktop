@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GosCreator
+Comment=Créer une application et exporter un paquet .gos
+Exec=gos-creator
+Icon=applications-development
+Terminal=false
+Categories=Development;
