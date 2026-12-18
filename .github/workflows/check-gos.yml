@@ -1,0 +1,60 @@
+name: Vérifier les composants GOS
+
+on:
+  push:
+    paths:
+      - "config/includes.chroot/usr/local/bin/gos"
+      - "config/includes.chroot/usr/local/bin/gos-*"
+      - "config/hooks/normal/**"
+      - "config/includes.chroot/etc/skel/**"
+      - "config/package-lists/gos.list.chroot"
+      - ".github/workflows/check-gos.yml"
+  pull_request:
+    paths:
+      - "config/includes.chroot/usr/local/bin/gos"
+      - "config/includes.chroot/usr/local/bin/gos-*"
+      - "config/hooks/normal/**"
+      - "config/includes.chroot/etc/skel/**"
+      - "config/package-lists/gos.list.chroot"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+      - name: Vérifier la syntaxe Python
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [
+              "config/includes.chroot/usr/local/bin/gos-app",
+              "config/includes.chroot/usr/local/bin/gos-shell",
+              "config/includes.chroot/usr/local/bin/gos-app-center",
+              "config/includes.chroot/usr/local/bin/gos-update",
+              "config/includes.chroot/usr/local/bin/gos-creator",
+          ]
+          for filename in files:
+              path = Path(filename)
+              compile(path.read_text(encoding="utf-8"), str(path), "exec")
+              print("OK:", filename)
+          PY
+      - name: Vérifier les scripts shell
+        run: |
+          bash -n config/includes.chroot/usr/local/bin/gos
+          sh -n config/hooks/normal/0200-gos-permissions.hook.chroot
+      - name: Vérifier les fichiers XML et les raccourcis
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for path in Path("config/includes.chroot").rglob("*.xml"):
+              ET.parse(path)
+              print("XML OK:", path)
+          PY
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils
+          find config/includes.chroot/etc/skel -name '*.desktop' -print0 | xargs -0 -r desktop-file-validate
