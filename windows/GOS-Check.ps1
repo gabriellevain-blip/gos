@@ -59,7 +59,8 @@ try {
     if ($partition) {
         $disk = Get-Disk -Number $partition.DiskNumber
         Write-Host ("Disque : {0} | style de partition : {1} | taille : {2} Go" -f $disk.Number, $disk.PartitionStyle, [math]::Round($disk.Size / 1GB, 1))
-        Write-Host ("Etat : {0} | En ligne : {1}" -f $disk.HealthStatus, $disk.IsOffline -eq $false)
+        $online = -not $disk.IsOffline
+        Write-Host ("Etat : {0} | En ligne : {1}" -f $disk.HealthStatus, $online)
     } else {
         Write-Host "Disque systeme non identifie."
     }
