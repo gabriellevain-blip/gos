@@ -1,0 +1,45 @@
+name: Construire GOS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "config/**"
+      - ".github/workflows/build-gos.yml"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+
+      - name: Installer les outils de création ISO
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso             isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin             mtools dosfstools
+
+      - name: Configurer GOS Live
+        run: |
+          chmod +x config/includes.chroot/usr/local/bin/gos
+          lb config             --distribution trixie             --architectures amd64             --binary-images iso-hybrid             --archive-areas "main contrib non-free non-free-firmware"             --bootloaders "syslinux grub-efi"             --debian-installer false             --linux-flavours amd64
+
+      - name: Construire l'image ISO
+        run: |
+          sudo lb build
+          mkdir -p output
+          find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
+          test -s output/GOS-V1-amd64.iso
+
+      - name: Publier l'ISO en artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOS-ISO
+          path: output/GOS-V1-amd64.iso
+          if-no-files-found: error
+          retention-days: 14
