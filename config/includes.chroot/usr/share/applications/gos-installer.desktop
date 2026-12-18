@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Installer GOS
+Comment=Préparer l'installation de GOS sur le PC
+Exec=/usr/local/bin/gos-installer
+Icon=drive-harddisk
+Terminal=false
+Categories=System;
