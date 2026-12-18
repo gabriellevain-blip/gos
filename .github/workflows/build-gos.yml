@@ -5,6 +5,10 @@ on:
   # Les évolutions des applications et outils GOS ne doivent pas déclencher
   # une reconstruction de l'image à chaque commit.
   workflow_dispatch:
+  # Une nouvelle ISO est construite uniquement quand le fichier de déclenchement dédié change.
+  push:
+    paths:
+      - "release.trigger"
 
 permissions:
   contents: read
