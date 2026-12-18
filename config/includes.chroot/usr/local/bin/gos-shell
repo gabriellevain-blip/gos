@@ -94,7 +94,7 @@ class GOSDesktop:
         grid.set_row_spacing(9)
         grid.set_column_spacing(8)
         grid.set_margin_top(28)
-        for index, (name, emoji, command) in enumerate(APPS):
+        for index, (name, emoji, command) in enumerate(APPS[:7]):
             button = Gtk.Button()
             button.set_relief(Gtk.ReliefStyle.NONE)
             button.get_style_context().add_class("gos-icon")
