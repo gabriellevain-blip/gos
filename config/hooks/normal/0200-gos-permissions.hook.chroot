@@ -1,7 +1,9 @@
 #!/bin/sh
 set -e
+
 chmod 0755 /usr/local/bin/gos
 chmod 0755 /usr/local/bin/gos-app
-if [ -f /etc/skel/Desktop/GOS-Terminal.desktop ]; then
-  chmod 0755 /etc/skel/Desktop/GOS-Terminal.desktop
+
+if [ -d /etc/skel/Desktop ]; then
+  find /etc/skel/Desktop -maxdepth 1 -type f -name '*.desktop' -exec chmod 0755 {} \;
 fi
