@@ -105,3 +105,8 @@ Un thème Plymouth GOS bleu nuit a été ajouté à l'image, avec le logo textue
 ## Limites du passage entre GOS et Windows
 
 `gos off` demande toujours un redémarrage et l'affichage du menu de démarrage lorsque le firmware le permet. Il ne sélectionne pas automatiquement Windows. `gos on` ne peut pas encore être lancé depuis Windows : cela nécessite une intégration Windows dédiée et une configuration de démarrage validée sur la machine. Aucune entrée UEFI ni configuration Windows n'est modifiée automatiquement.
+
+
+### Applications Windows (.exe)
+
+GOS fournit Wine pour permettre de lancer certains programmes Windows. Après téléchargement dans Platinium, l'utilisateur peut ouvrir le dossier Téléchargements puis double-cliquer sur un fichier .exe : le type de fichier est associé à « Ouvrir avec Wine (GOS) ». GOS demande une confirmation avant chaque lancement. Wine n'est pas une machine virtuelle et la compatibilité n'est pas garantie ; certains logiciels, pilotes, jeux ou installateurs peuvent ne pas fonctionner. Les exécutables téléchargés depuis Internet doivent être considérés comme potentiellement dangereux : ne lance que des fichiers provenant d'une source fiable. Cette fonction est indépendante de GOS Apps et du format natif .gos.
