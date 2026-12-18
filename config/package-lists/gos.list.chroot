@@ -11,6 +11,8 @@ xfce4-power-manager
 xfce4-notifyd
 ristretto
 lightdm
+plymouth
+plymouth-themes
 network-manager
 network-manager-gnome
 sudo
