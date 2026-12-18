@@ -9,6 +9,7 @@ chmod 0755 /usr/local/bin/gos-update
 chmod 0755 /usr/local/bin/gos-creator
 chmod 0755 /usr/local/bin/gos-settings
 chmod 0755 /usr/local/bin/gos-exe
+chmod 0755 /usr/local/bin/gos-installer
 
 if [ -d /etc/skel/Desktop ]; then
   find /etc/skel/Desktop -maxdepth 1 -type f -name '*.desktop' -exec chmod 0755 {} \;
