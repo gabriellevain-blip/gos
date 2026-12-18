@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Interface graphique GOS Update pour les mises à jour système APT."""
+import subprocess
+import threading
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib
+
+class Updater(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="GOS Update")
+        self.set_default_size(620, 420)
+        self.set_border_width(18)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        title = Gtk.Label()
+        title.set_markup('<span size="xx-large" weight="bold">GOS Update</span>')
+        title.set_halign(Gtk.Align.START)
+        root.pack_start(title, False, False, 0)
+        info = Gtk.Label(label="Recherche et installation des mises à jour du système.")
+        info.set_halign(Gtk.Align.START)
+        root.pack_start(info, False, False, 0)
+        buttons = Gtk.Box(spacing=8)
+        check = Gtk.Button(label="Rechercher les mises à jour")
+        check.connect("clicked", lambda _b: self.execute(["gos", "update", "check"]))
+        install = Gtk.Button(label="Installer les mises à jour")
+        install.get_style_context().add_class("suggested-action")
+        install.connect("clicked", self.confirm_install)
+        buttons.pack_start(check, False, False, 0)
+        buttons.pack_start(install, False, False, 0)
+        root.pack_start(buttons, False, False, 0)
+        self.output = Gtk.TextView()
+        self.output.set_editable(False)
+        self.output.set_monospace(True)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_vexpand(True)
+        scroll.add(self.output)
+        root.pack_start(scroll, True, True, 0)
+        warning = Gtk.Label(label="La session USB Live ne peut pas conserver de mise à jour. Un système installé et persistant est nécessaire. Le service central GOS Update et les paquets signés seront ajoutés dans une prochaine étape.")
+        warning.set_line_wrap(True)
+        warning.set_halign(Gtk.Align.START)
+        root.pack_start(warning, False, False, 0)
+        self.add(root)
+
+    def write(self, text):
+        buffer = self.output.get_buffer()
+        buffer.set_text(text)
+
+    def execute(self, command):
+        self.write("Opération en cours…\n")
+        def worker():
+            try:
+                result = subprocess.run(command, capture_output=True, text=True, timeout=900)
+                output = (result.stdout or "") + (result.stderr or "")
+                if not output:
+                    output = "Opération terminée."
+                GLib.idle_add(self.write, output)
+            except Exception as error:
+                GLib.idle_add(self.write, "Erreur : " + str(error))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def confirm_install(self, _button):
+        dialog = Gtk.MessageDialog(transient_for=self, flags=0,
+            message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Installer les mises à jour système ?")
+        dialog.format_secondary_text("Les paquets système vont être modifiés. En session Live USB, cette opération sera refusée.")
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.OK:
+            self.execute(["gos", "update", "install"])
+
+if __name__ == "__main__":
+    window = Updater()
+    window.connect("destroy", Gtk.main_quit)
+    window.show_all()
+    Gtk.main()
