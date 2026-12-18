@@ -26,6 +26,7 @@ APPS = [
     ("Terminal", "⌨️", ["xfce4-terminal"]),
     ("Gestionnaire de tâches", "📊", ["xfce4-taskmanager"]),
     ("Mises à jour", "🔄", ["gos-update"]),
+    ("GosCreator", "🧩", ["gos-creator"]),
 ]
 
 CSS = b"""
