@@ -23,6 +23,12 @@ GOS V1 est une première image Debian Live personnalisée, amorçable depuis une
 
 **Limite de cette V1 :** le basculement automatique entre GOS et Windows n'est pas encore configuré. Il faudra d'abord tester le démarrage USB sur le PC et identifier précisément les entrées UEFI. Ne pas modifier le démarrage Windows ni les partitions pendant cette phase.
 
+## Interface GOS amorcée dans la V1
+
+La session XFCE est configurée pour reprendre les repères visuels de GOS V1.3 : fond bleu nuit avec logo GOS, raccourcis de bureau en français, barre des tâches XFCE en bas, menu d'applications et paramètres système. Les raccourcis ouvrent les applications Linux natives correspondantes (Fichiers avec Thunar, Bloc-notes avec Mousepad, Platinium avec Firefox ESR et Paramètres avec le gestionnaire XFCE).
+
+Le raccourci **GOS Apps** ouvre pour le moment le dossier local des paquets GOS installés ; la boutique avec catalogue administré n'est pas encore implémentée. Cette étape rapproche l'apparence de la référence V1.3 sans faire passer XFCE pour un bureau GOS entièrement réécrit.
+
 ## Vision de GOS V2
 
 L’objectif est de créer une expérience GOS complète, avec sa propre interface, ses applications, ses paramètres et ses outils. Linux restera la base technique qui gère le noyau et le matériel, mais l’utilisateur devra retrouver un environnement GOS cohérent plutôt qu’un bureau Debian générique. Cette évolution sera développée progressivement à partir de la base amorçable V1.
