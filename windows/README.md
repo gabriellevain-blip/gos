@@ -4,7 +4,8 @@ Le projet contient maintenant les premiers composants d'un démarrage de GOS san
 - un chargeur UEFI GRUB autonome, intégré à la future ISO sous **EFI/GOS/GOSBOOT.EFI** ;
 - une configuration qui recherche **C:\GOS-V1-amd64.iso** sur un volume NTFS et démarre la session Live ;
 - un script de vérification Windows en lecture seule ;
-- un script d'installation de l'entrée de démarrage Windows, encore expérimental.
+- un script d'installation de l'entrée de démarrage Windows, encore expérimental ;
+- un script de retour arrière qui retire uniquement l'entrée GOS vérifiée.
 
 ## État actuel — expérimental, non validé
 
@@ -29,6 +30,8 @@ Install-GOS-Boot.ps1 est une première ébauche de l'intégration au menu Window
 - ajoute une entrée « GOS » au menu Windows Boot Manager.
 
 Il ne réduit, ne crée et ne formate aucune partition. Il modifie toutefois la partition EFI et le magasin de démarrage Windows. **Ne l'exécute pas : la procédure n'a pas encore été validée et ne doit pas être utilisée sur le PC principal.**
+
+Remove-GOS-Boot.ps1 sert au retour arrière : il vérifie que l'entrée BCD pointe bien vers le chargeur GOS, demande une confirmation et retire cette entrée ainsi que le fichier GOSBOOT.EFI. Il conserve l'ISO et les partitions Windows.
 
 La session Live GOS ne constitue pas encore une installation permanente. L'installateur Calamares et le scénario « installer à côté de Windows » restent à configurer et à tester. Ce travail est distinct du démarrage de l'ISO.
 
