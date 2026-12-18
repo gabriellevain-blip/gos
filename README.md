@@ -17,4 +17,36 @@ GOS V1 est une première image Debian Live personnalisée, amorçable depuis une
 
 **Limite de cette V1 :** le basculement automatique entre GOS et Windows n'est pas encore configuré. Il faudra d'abord tester le démarrage USB sur le PC et identifier précisément les entrées UEFI. Ne pas modifier le démarrage Windows ni les partitions pendant cette phase.
 
+## Vision de GOS V2
+
+L’objectif est de créer une expérience GOS complète, avec sa propre interface, ses applications, ses paramètres et ses outils. Linux restera la base technique qui gère le noyau et le matériel, mais l’utilisateur devra retrouver un environnement GOS cohérent plutôt qu’un bureau Debian générique. Cette évolution sera développée progressivement à partir de la base amorçable V1.
+
+### Format d’applications `.gos`
+
+- `.gos` sera le format de paquet officiel des applications GOS, destiné à l’installation et à l’utilisation d’applications.
+- **Gos App** affichera uniquement les paquets `.gos` publiés par un administrateur autorisé.
+- L’administrateur pourra téléverser et publier les applications. Chaque fiche devra présenter au minimum le nom, l’icône, la description et la version.
+- Les paquets devront être vérifiés avant installation (intégrité, provenance et permissions). Un paquet ne devra pas pouvoir exécuter des actions privilégiées sans autorisation explicite.
+- Le format devra être documenté et versionné pour permettre les mises à jour et la désinstallation propre des applications.
+
+### GosCreator
+
+GosCreator sera une application proposée dans Gos App. Elle permettra de créer des applications GOS à travers deux espaces liés :
+
+1. **Éditeur de code** : une zone où l’utilisateur peut écrire ou modifier le code dans le langage de son choix, dans la mesure où GOS dispose d’un moteur d’exécution compatible.
+2. **Espace de création / aperçu** : une interface visuelle avec des éléments prêts à l’emploi. L’utilisateur pourra construire ou modifier l’interface et voir le code correspondant à côté. Les changements devront rester synchronisés entre le code et l’aperçu lorsque c’est techniquement possible.
+3. **Export** : l’utilisateur pourra exporter son projet sous forme de paquet `.gos`. Le fichier sera enregistré dans l’application **Fichiers**.
+
+GosCreator devra expliquer clairement les langages et composants pris en charge. L’exécution de code créé par l’utilisateur devra être isolée autant que possible et demander une confirmation avant toute opération sensible.
+
+### Autres objectifs V2
+
+- Bureau et menu de lancement propres à GOS, barre des tâches, fond d’écran, icônes et thèmes.
+- Applications de base GOS, dont Fichiers, Terminal, navigateur, calculatrice et éditeur de texte.
+- Paramètres système unifiés : écran, son, réseau, Bluetooth, périphériques, batterie et comptes.
+- Gestionnaire de mises à jour GOS, avec recherche manuelle, notifications, historique et installation contrôlée.
+- Préservation des fichiers personnels et des paramètres pendant les mises à jour.
+
+Ces éléments décrivent la feuille de route : ils ne sont pas encore tous implémentés dans l’image V1.
+
 GOS V1 est basé sur Debian Linux ; ce n'est pas encore un noyau développé de zéro.
