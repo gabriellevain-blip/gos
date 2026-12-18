@@ -14,15 +14,29 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 180
     steps:
       - name: Récupérer le projet
         uses: actions/checkout@v4
 
-      - name: Installer les outils de création ISO
+      - name: Installer les outils Debian de création ISO
         run: |
-          sudo apt-get update
-          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            live-build \
+            debootstrap \
+            debian-archive-keyring \
+            squashfs-tools \
+            xorriso \
+            isolinux \
+            syslinux-common \
+            grub-pc-bin \
+            grub-efi-amd64-bin \
+            mtools \
+            dosfstools \
+            ca-certificates
 
       - name: Configurer GOS Live
         run: |
@@ -37,7 +51,7 @@ jobs:
 
       - name: Construire l'image ISO
         run: |
-          sudo lb build
+          lb build
           mkdir -p output
           find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
           test -s output/GOS-V1-amd64.iso
