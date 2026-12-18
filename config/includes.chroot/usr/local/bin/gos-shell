@@ -27,6 +27,7 @@ APPS = [
     ("Gestionnaire de tâches", "📊", ["xfce4-taskmanager"]),
     ("Mises à jour", "🔄", ["gos-update"]),
     ("GosCreator", "🧩", ["gos-creator"]),
+    ("Installer GOS", "💽", ["gos-installer"]),
 ]
 
 CSS = b"""
