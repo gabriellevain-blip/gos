@@ -1,48 +1,59 @@
 #!/usr/bin/env python3
-"""Assistant de préparation d'installation GOS. Lecture seule : ne modifie aucun disque."""
+"""Assistant GOS : contrôle de compatibilité en lecture seule avant installation."""
 import json
 import os
+import re
 import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk
 
-BLUE = "#4388ed"
-BG = "#101827"
-
-def run_readonly(args):
+def command(args, timeout=12):
     try:
-        result = subprocess.run(args, check=True, text=True, capture_output=True, timeout=10)
-        return result.stdout.strip()
+        p = subprocess.run(args, check=True, text=True, capture_output=True, timeout=timeout)
+        return p.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
 
-def disk_inventory():
-    raw = run_readonly(["lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINT,MODEL"])
-    if not raw:
-        return []
+def get_disks():
+    raw = command(["lsblk", "-J", "-b", "-o",
+                   "NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,MOUNTPOINT,MODEL"])
     try:
         devices = json.loads(raw).get("blockdevices", [])
     except (ValueError, AttributeError):
         return []
-    rows = []
-    def walk(items, parent=None):
-        for item in items:
-            if item.get("type") == "disk":
-                size = int(item.get("size") or 0)
-                gib = size / (1024 ** 3)
-                rows.append((item.get("path") or item.get("name", "Disque"),
-                             item.get("model") or "Modèle non indiqué",
-                             f"{gib:.1f} Go"))
-            walk(item.get("children") or [], item)
-    walk(devices)
-    return rows
+    return [d for d in devices if d.get("type") == "disk"]
+
+def partition_details(disk):
+    result = []
+    for part in disk.get("children") or []:
+        fs = part.get("fstype") or "inconnu"
+        label = part.get("label") or part.get("partlabel") or ""
+        result.append(f"  • {part.get('name')} — {fs} — {label}".rstrip(" —"))
+    return result
+
+def free_space(disk_path):
+    """Lit les zones libres avec parted ; n'effectue aucune écriture."""
+    raw = command(["parted", "-m", "-s", disk_path, "unit", "B", "print", "free"])
+    total = 0
+    for line in raw.splitlines():
+        if ":free;" not in line:
+            continue
+        fields = line.rstrip(";").split(":")
+        if len(fields) > 3:
+            match = re.match(r"(\d+)B$", fields[3])
+            if match:
+                total += int(match.group(1))
+    return total
+
+def windows_probe():
+    return command(["os-prober"], timeout=20) if os.path.exists("/usr/bin/os-prober") else ""
 
 class InstallerPrep:
     def __init__(self):
-        self.window = Gtk.Window(title="Installation de GOS")
-        self.window.set_default_size(720, 560)
+        self.window = Gtk.Window(title="Préparer l'installation de GOS")
+        self.window.set_default_size(760, 650)
         self.window.set_border_width(24)
         self.window.set_position(Gtk.WindowPosition.CENTER)
         self.window.connect("destroy", Gtk.main_quit)
@@ -51,85 +62,115 @@ class InstallerPrep:
         css.load_from_data(b"""
             window { background: #101827; color: #f4f6fb; }
             label { color: #f4f6fb; }
-            .muted { color: #aab8cc; }
             .heading { font-size: 24px; font-weight: bold; }
-            .panel { background: #1b2940; border: 1px solid #ffffff25; border-radius: 12px; padding: 16px; }
+            .panel { background: #1b2940; border: 1px solid #ffffff25; border-radius: 12px; padding: 12px; }
+            .muted { color: #aab8cc; }
             button { background: #4388ed; color: white; border: 0; border-radius: 8px; padding: 10px 16px; }
-            button:disabled { background: #46536a; color: #c1c9d5; }
         """)
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        title = Gtk.Label(label="GOS")
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        title = Gtk.Label(label="GOS — Vérification du PC")
         title.get_style_context().add_class("heading")
         title.set_halign(Gtk.Align.START)
-        subtitle = Gtk.Label(label="Préparation de l'installation sur le PC")
-        subtitle.get_style_context().add_class("muted")
-        subtitle.set_halign(Gtk.Align.START)
         root.pack_start(title, False, False, 0)
-        root.pack_start(subtitle, False, False, 0)
 
-        intro = Gtk.Label(label="Cet assistant examine les disques en lecture seule. Il ne partitionne, ne formate et ne supprime rien.")
+        intro = Gtk.Label(label=(
+            "Cette étape vérifie le matériel et repère Windows. Elle ne modifie rien : "
+            "aucune partition n'est réduite, formatée ou supprimée et le démarrage n'est pas touché."
+        ))
         intro.set_line_wrap(True)
         intro.set_xalign(0)
         intro.get_style_context().add_class("panel")
         root.pack_start(intro, False, False, 0)
 
-        heading = Gtk.Label(label="Disques détectés")
-        heading.set_xalign(0)
-        heading.get_style_context().add_class("heading")
-        root.pack_start(heading, False, False, 0)
+        self.report = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scroll.add(self.report)
+        root.pack_start(scroll, True, True, 0)
 
-        self.disk_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        root.pack_start(self.disk_box, False, False, 0)
-        self.refresh_disks()
-
-        efi = "UEFI détecté" if os.path.isdir("/sys/firmware/efi") else "Démarrage BIOS/Legacy détecté"
-        efi_label = Gtk.Label(label=efi)
-        efi_label.set_xalign(0)
-        root.pack_start(efi_label, False, False, 0)
-
-        warning = Gtk.Label()
-        warning.set_markup("<b>Installation désactivée pour le moment</b>\nLa détection de Windows, le partitionnement « à côté de Windows », la configuration UEFI et les tests de restauration doivent être validés avant d'autoriser l'installation.")
+        warning = Gtk.Label(label=(
+            "Installation non activée : le parcours de partitionnement, la conservation "
+            "de Windows et le démarrage UEFI doivent encore être testés sur des machines "
+            "virtuelles avant toute installation réelle."
+        ))
         warning.set_line_wrap(True)
         warning.set_xalign(0)
         warning.get_style_context().add_class("panel")
-        root.pack_start(warning, True, True, 0)
-
-        note = Gtk.Label(label="Important : l'espace libre affiché par Windows dans C: n'est pas la même chose que l'espace non alloué du disque. Ne réduis aucune partition à cette étape.")
-        note.set_line_wrap(True)
-        note.set_xalign(0)
-        note.get_style_context().add_class("muted")
-        root.pack_start(note, False, False, 0)
+        root.pack_start(warning, False, False, 0)
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        refresh = Gtk.Button(label="Actualiser les disques")
-        refresh.connect("clicked", lambda *_: self.refresh_disks())
+        refresh = Gtk.Button(label="Relancer la vérification")
+        refresh.connect("clicked", lambda *_: self.refresh())
         buttons.pack_start(refresh, False, False, 0)
-        install = Gtk.Button(label="Installer GOS")
-        install.set_sensitive(False)
-        install.set_tooltip_text("L'installation sera activée après validation de la configuration de sécurité.")
-        buttons.pack_end(install, False, False, 0)
+        close = Gtk.Button(label="Fermer")
+        close.connect("clicked", lambda *_: self.window.destroy())
+        buttons.pack_end(close, False, False, 0)
         root.pack_start(buttons, False, False, 0)
 
         self.window.add(root)
+        self.refresh()
         self.window.show_all()
 
-    def refresh_disks(self):
-        for child in self.disk_box.get_children():
-            self.disk_box.remove(child)
-        rows = disk_inventory()
-        if not rows:
-            label = Gtk.Label(label="Aucun disque détecté ou informations indisponibles.")
-            label.set_xalign(0)
-            self.disk_box.pack_start(label, False, False, 0)
-        else:
-            for path, model, size in rows:
-                label = Gtk.Label(label=f"{path}  ·  {size}  ·  {model}")
-                label.set_xalign(0)
-                label.get_style_context().add_class("panel")
-                self.disk_box.pack_start(label, False, False, 0)
-        self.disk_box.show_all()
+    def add_line(self, text, bold=False):
+        label = Gtk.Label()
+        label.set_markup(f"<b>{GLibMarkup.escape(text)}</b>" if bold else GLibMarkup.escape(text))
+        label.set_xalign(0)
+        label.set_line_wrap(True)
+        self.report.pack_start(label, False, False, 0)
+
+    def refresh(self):
+        for child in self.report.get_children():
+            self.report.remove(child)
+
+        mode = "UEFI" if os.path.isdir("/sys/firmware/efi") else "BIOS/Legacy"
+        self.add_line(f"Mode de démarrage : {mode}", True)
+        disks = get_disks()
+        if not disks:
+            self.add_line("Aucun disque physique détecté. Vérifie le contrôleur de stockage.")
+            return
+
+        all_partitions = []
+        for disk in disks:
+            path = disk.get("path") or "/dev/" + disk.get("name", "")
+            size = int(disk.get("size") or 0) / (1024 ** 3)
+            model = disk.get("model") or "Modèle non indiqué"
+            self.add_line(f"{path} — {size:.1f} Go — {model}", True)
+            free = free_space(path)
+            if free:
+                self.add_line(f"Espace non alloué détecté : {free / (1024 ** 3):.1f} Go")
+            else:
+                self.add_line("Espace non alloué : aucun ou non déterminé")
+            details = partition_details(disk)
+            if details:
+                for detail in details:
+                    self.add_line(detail)
+            else:
+                self.add_line("  Aucune partition détectée")
+            for part in disk.get("children") or []:
+                all_partitions.append(part)
+
+        windows = windows_probe()
+        ntfs = [p for p in all_partitions if (p.get("fstype") or "").lower() == "ntfs"]
+        efi_parts = [p for p in all_partitions
+                     if (p.get("fstype") or "").lower() == "vfat"
+                     and int(p.get("size") or 0) < 2 * 1024 ** 3]
+        self.add_line("Windows : " + ("détecté par os-prober" if windows else
+                     ("partition(s) NTFS repérée(s), détection à confirmer" if ntfs else
+                      "non détecté automatiquement")), True)
+        if windows:
+            self.add_line(windows)
+        self.add_line("Partition EFI : " + ("partition FAT repérée" if efi_parts else
+                     "non repérée — vérification manuelle nécessaire"))
+        self.report.show_all()
+
+class GLibMarkup:
+    @staticmethod
+    def escape(value):
+        return (str(value).replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace('"', "&quot;").replace("'", "&apos;"))
 
 if __name__ == "__main__":
     InstallerPrep()
