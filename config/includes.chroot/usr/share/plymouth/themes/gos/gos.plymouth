@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=GOS
+Description=Écran de démarrage GOS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/gos
+ScriptFile=/usr/share/plymouth/themes/gos/gos.script
