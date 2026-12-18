@@ -94,3 +94,14 @@ GosCreator devra expliquer clairement les langages et composants pris en charge.
 Ces éléments décrivent la feuille de route : ils ne sont pas encore tous implémentés dans l’image V1.
 
 GOS V1 est basé sur Debian Linux ; ce n'est pas encore un noyau développé de zéro.
+
+
+## Comptes utilisateurs et démarrage GOS
+
+Sur une installation persistante de GOS, l'écran de connexion est fourni par LightDM. Les comptes sont des comptes Linux locaux : ils disposent chacun de leur session et de leur dossier personnel. La commande `gos user list` affiche les comptes locaux, `gos user add IDENTIFIANT` crée un compte avec saisie interactive du mot de passe, et `gos user delete IDENTIFIANT` supprime un compte après confirmation. La gestion des comptes est volontairement désactivée en session Live USB non persistante, car les comptes seraient perdus à l'extinction. Il ne s'agit pas encore d'un compte GOS en ligne ou synchronisé entre plusieurs appareils.
+
+Un thème Plymouth GOS bleu nuit a été ajouté à l'image, avec le logo textuel GOS et le message de démarrage. Les paramètres de démarrage Live demandent désormais l'affichage du splash. Son affichage réel dépendra du comportement du firmware et du chargement de Plymouth sur la machine.
+
+## Limites du passage entre GOS et Windows
+
+`gos off` demande toujours un redémarrage et l'affichage du menu de démarrage lorsque le firmware le permet. Il ne sélectionne pas automatiquement Windows. `gos on` ne peut pas encore être lancé depuis Windows : cela nécessite une intégration Windows dédiée et une configuration de démarrage validée sur la machine. Aucune entrée UEFI ni configuration Windows n'est modifiée automatiquement.
