@@ -1,32 +1,34 @@
 #!/usr/bin/env python3
-"""Centre local des applications GOS (.gos)."""
+"""Centre GOS Apps : catalogue système administré et applications installées."""
 import json
 from pathlib import Path
 import subprocess
+import zipfile
 
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
 APPS = Path.home() / ".local/share/gos/apps"
+CATALOG = Path("/usr/share/gos/catalog")
 
 class AppCenter(Gtk.Window):
     def __init__(self):
         super().__init__(title="GOS Apps")
-        self.set_default_size(650, 430)
+        self.set_default_size(760, 470)
         self.set_border_width(16)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         title = Gtk.Label()
         title.set_markup('<span size="xx-large" weight="bold">GOS Apps</span>')
         title.set_halign(Gtk.Align.START)
         root.pack_start(title, False, False, 0)
-        desc = Gtk.Label(label="Gère les applications .gos installées sur cet ordinateur.")
+        desc = Gtk.Label(label="Catalogue GOS fourni par l'administrateur et applications installées.")
         desc.set_halign(Gtk.Align.START)
         root.pack_start(desc, False, False, 0)
 
-        self.store = Gtk.ListStore(str, str, str)
+        self.store = Gtk.ListStore(str, str, str, str, str)
         self.view = Gtk.TreeView(model=self.store)
-        for index, label in enumerate(("Application", "Version", "Identifiant")):
+        for index, label in enumerate(("Application", "Version", "Identifiant", "État")):
             renderer = Gtk.CellRendererText()
             column = Gtk.TreeViewColumn(label, renderer, text=index)
             self.view.append_column(column)
@@ -36,19 +38,21 @@ class AppCenter(Gtk.Window):
         root.pack_start(scroll, True, True, 0)
 
         buttons = Gtk.Box(spacing=8)
-        install = Gtk.Button(label="＋ Installer un fichier .gos")
-        install.connect("clicked", self.install_package)
+        catalog_install = Gtk.Button(label="Installer la sélection")
+        catalog_install.connect("clicked", self.install_selected)
+        install_file = Gtk.Button(label="＋ Installer un fichier .gos")
+        install_file.connect("clicked", self.install_package)
         run = Gtk.Button(label="▶ Lancer")
         run.connect("clicked", self.run_selected)
         remove = Gtk.Button(label="Désinstaller")
         remove.connect("clicked", self.remove_selected)
         refresh = Gtk.Button(label="Actualiser")
         refresh.connect("clicked", lambda _b: self.refresh())
-        for button in (install, run, remove, refresh):
+        for button in (catalog_install, install_file, run, remove, refresh):
             buttons.pack_start(button, False, False, 0)
         root.pack_start(buttons, False, False, 0)
 
-        self.status = Gtk.Label(label="Les applications téléchargées doivent provenir d'une source fiable.")
+        self.status = Gtk.Label(label="Les paquets du catalogue sont intégrés par l'administrateur. N'installe que des fichiers .gos de confiance.")
         self.status.set_halign(Gtk.Align.START)
         self.status.set_line_wrap(True)
         root.pack_start(self.status, False, False, 0)
@@ -57,21 +61,48 @@ class AppCenter(Gtk.Window):
 
     def refresh(self):
         self.store.clear()
-        if not APPS.is_dir():
-            return
+        APPS.mkdir(parents=True, exist_ok=True)
+        installed = set()
         for folder in sorted(APPS.iterdir()):
             manifest_path = folder / "manifest.json"
             if not folder.is_dir() or not manifest_path.is_file():
                 continue
             try:
                 data = json.loads(manifest_path.read_text(encoding="utf-8"))
-                self.store.append([data.get("name", folder.name), data.get("version", "?"), folder.name])
+                app_id = folder.name
+                installed.add(app_id)
+                self.store.append([data.get("name", app_id), data.get("version", "?"),
+                    app_id, "Installée", ""])
             except (OSError, json.JSONDecodeError):
-                self.store.append(["Application illisible", "?", folder.name])
+                self.store.append(["Application illisible", "?", folder.name, "Erreur", ""])
 
-    def selected_id(self):
+        if CATALOG.is_dir():
+            for package_path in sorted(CATALOG.glob("*.gos")):
+                try:
+                    with zipfile.ZipFile(package_path) as package:
+                        data = json.loads(package.read("manifest.json").decode("utf-8"))
+                    app_id = data.get("id", "")
+                    if app_id and app_id not in installed:
+                        self.store.append([data.get("name", package_path.stem),
+                            data.get("version", "?"), app_id, "Disponible", str(package_path)])
+                except (OSError, ValueError, KeyError, zipfile.BadZipFile, json.JSONDecodeError):
+                    self.store.append([package_path.stem, "?", "—", "Paquet invalide", str(package_path)])
+
+    def selected_row(self):
         model, iterator = self.view.get_selection().get_selected()
-        return model[iterator][2] if iterator else None
+        return list(model[iterator]) if iterator else None
+
+    def install_selected(self, _button):
+        row = self.selected_row()
+        if not row:
+            self.status.set_text("Sélectionne d'abord une application du catalogue.")
+            return
+        if row[3] != "Disponible" or not row[4]:
+            self.status.set_text("Cette application n'est pas disponible à l'installation depuis le catalogue.")
+            return
+        result = subprocess.run(["gos", "app", "install", row[4]], capture_output=True, text=True)
+        self.status.set_text(result.stdout.strip() or result.stderr.strip() or "Installation terminée.")
+        self.refresh()
 
     def install_package(self, _button):
         dialog = Gtk.FileChooserDialog(title="Choisir un paquet GOS", parent=self,
@@ -89,10 +120,14 @@ class AppCenter(Gtk.Window):
         dialog.destroy()
 
     def run_selected(self, _button):
-        app_id = self.selected_id()
-        if not app_id:
+        row = self.selected_row()
+        if not row:
             self.status.set_text("Sélectionne d'abord une application.")
             return
+        if row[3] != "Installée":
+            self.status.set_text("Installe d'abord cette application.")
+            return
+        app_id = row[2]
         dialog = Gtk.MessageDialog(transient_for=self, flags=0,
             message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK_CANCEL,
             text="Lancer cette application ?")
@@ -103,10 +138,14 @@ class AppCenter(Gtk.Window):
             subprocess.Popen(["xfce4-terminal", "--title=GOS - application", "--command=gos app run " + app_id])
 
     def remove_selected(self, _button):
-        app_id = self.selected_id()
-        if not app_id:
+        row = self.selected_row()
+        if not row:
             self.status.set_text("Sélectionne d'abord une application.")
             return
+        if row[3] != "Installée":
+            self.status.set_text("Seules les applications installées peuvent être désinstallées.")
+            return
+        app_id = row[2]
         dialog = Gtk.MessageDialog(transient_for=self, flags=0,
             message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.OK_CANCEL,
             text="Désinstaller cette application ?")
