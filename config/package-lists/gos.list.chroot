@@ -2,6 +2,9 @@
 live-boot
 live-config
 live-config-systemd
+# Base technique pour le futur installateur graphique GOS
+calamares
+calamares-settings-debian
 xfce4
 xfce4-goodies
 xfce4-terminal
