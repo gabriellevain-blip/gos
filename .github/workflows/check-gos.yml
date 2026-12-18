@@ -40,6 +40,7 @@ jobs:
               "config/includes.chroot/usr/local/bin/gos-creator",
               "config/includes.chroot/usr/local/bin/gos-settings",
               "config/includes.chroot/usr/local/bin/gos-exe",
+              "config/includes.chroot/usr/local/bin/gos-installer",
           ]
           for filename in files:
               path = Path(filename)
