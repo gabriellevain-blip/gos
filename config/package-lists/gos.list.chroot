@@ -2,9 +2,13 @@
 live-boot
 live-config
 live-config-systemd
-# Base technique pour le futur installateur graphique GOS
+# Installateur et diagnostic matériel (outils de détection en lecture seule)
 calamares
 calamares-settings-debian
+parted
+os-prober
+efibootmgr
+dosfstools
 xfce4
 xfce4-goodies
 xfce4-terminal
