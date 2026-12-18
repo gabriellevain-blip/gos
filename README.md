@@ -121,3 +121,11 @@ Le démarrage Live accepte maintenant l'option `persistence` de live-boot. Pour 
 ```
 
 L'option de démarrage seule ne crée pas cette partition. Sans elle, la session reste temporaire. La préparation de cette partition doit être faite après vérification de la taille réelle de l'ISO et de l'espace libre restant sur la clé. Ne jamais modifier les partitions du disque interne Windows. Le support des mises à jour GOS en ligne sera activé seulement après validation de ce mode persistant et mise en place d'un mécanisme de mise à jour vérifié ; cette étape ne prétend pas encore fournir un updater complet.
+
+## Installation sur le disque interne — préparation
+
+Le projet prépare un installateur graphique basé sur Calamares, disponible dans Debian trixie. Les composants `calamares` et `calamares-settings-debian` sont ajoutés à l'image de développement comme base technique.
+
+**Important : l'installation sur disque n'est pas encore activée dans cette version.** La configuration GOS, la détection et la protection du démarrage Windows, le parcours de partitionnement « installer à côté de Windows », la configuration UEFI et les tests en machine virtuelle doivent être terminés avant de proposer un bouton d'installation. Aucun script de ce projet ne doit réduire, formater ou modifier une partition Windows automatiquement. Ne pas installer cette version sur le disque interne.
+
+Objectif de conception : réserver un espace Linux distinct, conserver les partitions EFI et Windows, installer GOS sur la seule partition choisie explicitement, puis ajouter une entrée de démarrage GOS sans supprimer Windows Boot Manager. La taille et la faisabilité devront être vérifiées sur le disque réel avant toute opération.
