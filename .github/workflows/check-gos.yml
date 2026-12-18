@@ -54,7 +54,7 @@ jobs:
         run: |
           $tokens = $null
           $errors = $null
-          foreach ($file in @("windows/GOS-Check.ps1", "windows/Install-GOS-Boot.ps1")) {
+          foreach ($file in @("windows/GOS-Check.ps1", "windows/Install-GOS-Boot.ps1", "windows/Remove-GOS-Boot.ps1")) {
             [System.Management.Automation.Language.Parser]::ParseFile("$PWD/$file", [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
             Write-Host "PowerShell OK: $file"
