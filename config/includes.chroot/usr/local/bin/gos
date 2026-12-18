@@ -1,6 +1,66 @@
 #!/bin/bash
 set -euo pipefail
 
+is_live_session() {
+  [[ -d /run/live/medium || -d /lib/live/mount/medium || -e /run/live/overlay ]]
+}
+
+run_as_root() {
+  if [[ "${EUID}" -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
+  else
+    echo "Erreur : les droits administrateur sont nécessaires (sudo indisponible)." >&2
+    return 1
+  fi
+}
+
+update_system() {
+  local action="${1:-help}"
+
+  if is_live_session; then
+    echo "Mise à jour impossible dans cette session GOS Live."
+    echo "Cette session fonctionne depuis une image USB non persistante."
+    echo "Aucun fichier système n'a été modifié."
+    echo "Les mises à jour sans nouvelle ISO seront disponibles après la mise en place d'une installation persistante de GOS."
+    return 2
+  fi
+
+  if ! command -v apt-get >/dev/null 2>&1; then
+    echo "Gestionnaire de paquets APT introuvable sur ce système." >&2
+    return 1
+  fi
+
+  case "$action" in
+    check)
+      echo "Recherche des mises à jour du système..."
+      run_as_root apt-get update
+      echo
+      echo "Mises à jour disponibles (simulation, aucune installation) :"
+      run_as_root apt-get --simulate full-upgrade
+      ;;
+    install)
+      echo "Préparation des mises à jour..."
+      run_as_root apt-get update
+      echo
+      echo "Les paquets système vont être mis à jour."
+      read -r -p "Continuer ? [o/N] " answer
+      if [[ "$answer" =~ ^[oOyY]$ ]]; then
+        run_as_root apt-get full-upgrade
+        echo "Mise à jour terminée."
+        echo "Un redémarrage peut être nécessaire pour certains composants."
+      else
+        echo "Mise à jour annulée. Aucun paquet n'a été installé."
+      fi
+      ;;
+    *)
+      echo "Utilisation : gos update check | install"
+      return 1
+      ;;
+  esac
+}
+
 case "${1:-help}" in
   off)
     echo "GOS va redémarrer."
@@ -15,14 +75,30 @@ case "${1:-help}" in
     echo "Pour démarrer GOS depuis Windows, il faudra d'abord installer son entrée de démarrage sécurisée."
     ;;
   status)
-    echo "GOS V1 — session Live"
+    echo "GOS V1"
+    if is_live_session; then
+      echo "Mode : session Live (non persistante)"
+    else
+      echo "Mode : système installé ou persistant"
+    fi
     echo "Noyau : $(uname -r)"
     echo "Architecture : $(uname -m)"
     ;;
+  update)
+    update_system "${2:-help}"
+    ;;
+  app)
+    shift
+    exec /usr/local/bin/gos-app "$@"
+    ;;
   help|*)
     echo "GOS — commandes"
-    echo "  gos status  Informations sur GOS"
-    echo "  gos off     Redémarrer et afficher le menu de démarrage si le PC le permet"
-    echo "  gos on      Aide pour le démarrage de GOS depuis Windows"
+    echo "  gos status          Informations sur GOS"
+    echo "  gos update check    Rechercher les mises à jour système"
+    echo "  gos update install  Installer les mises à jour (avec confirmation)"
+    echo "  gos app inspect     Vérifier un paquet .gos"
+    echo "  gos app install     Installer les fichiers d'un paquet .gos"
+    echo "  gos off             Redémarrer et afficher le menu de démarrage si possible"
+    echo "  gos on              Aide pour le démarrage de GOS depuis Windows"
     ;;
 esac
