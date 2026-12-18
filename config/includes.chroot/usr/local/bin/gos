@@ -61,6 +61,59 @@ update_system() {
   esac
 }
 
+
+manage_users() {
+  local action="${1:-list}" username
+  if is_live_session; then
+    echo "Gestion des comptes indisponible en session Live non persistante."
+    echo "Les comptes créés ici seraient perdus à l'arrêt de la clé USB."
+    echo "Démarre une installation persistante de GOS pour gérer les comptes."
+    return 2
+  fi
+  case "$action" in
+    list)
+      echo "Comptes utilisateurs locaux (UID >= 1000) :"
+      awk -F: '$3 >= 1000 && $3 < 60000 {printf "  %-20s %s\\n", $1, $6}' /etc/passwd
+      ;;
+    add)
+      username="${2:-}"
+      if [[ ! "$username" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+        echo "Utilisation : gos user add identifiant (minuscules, chiffres, _ ou -)." >&2
+        return 1
+      fi
+      if id "$username" >/dev/null 2>&1; then
+        echo "Ce compte existe déjà." >&2
+        return 1
+      fi
+      echo "Création du compte Linux local '$username'."
+      echo "Choisis son mot de passe lorsque le système le demande."
+      run_as_root adduser "$username"
+      ;;
+    delete)
+      username="${2:-}"
+      if [[ -z "$username" || "$username" == "root" || "$username" == "$USER" ]]; then
+        echo "Identifiant invalide ou compte actuellement utilisé." >&2
+        return 1
+      fi
+      if ! id "$username" >/dev/null 2>&1; then
+        echo "Compte introuvable : $username" >&2
+        return 1
+      fi
+      echo "ATTENTION : le compte '$username' et son dossier personnel seront supprimés."
+      read -r -p "Confirmer la suppression ? [o/N] " answer
+      if [[ "$answer" =~ ^[oOyY]$ ]]; then
+        run_as_root deluser --remove-home "$username"
+      else
+        echo "Suppression annulée."
+      fi
+      ;;
+    *)
+      echo "Utilisation : gos user list | add identifiant | delete identifiant"
+      return 1
+      ;;
+  esac
+}
+
 case "${1:-help}" in
   off)
     echo "GOS va redémarrer."
@@ -95,7 +148,7 @@ case "${1:-help}" in
     echo "GOS — commandes"
     echo "  gos status          Informations sur GOS"
     echo "  gos update check    Rechercher les mises à jour système"
-    echo "  gos update install  Installer les mises à jour (avec confirmation)"
+    echo "  gos update install  Installer les mises à jour (avec confirmation)"\n    echo "  gos user list       Afficher les comptes locaux"\n    echo "  gos user add NOM    Créer un compte utilisateur"\n    echo "  gos user delete NOM Supprimer un compte (avec confirmation)"
     echo "  gos app list        Afficher les applications GOS installées"
     echo "  gos app inspect     Vérifier un paquet .gos"
     echo "  gos app install     Installer les fichiers d'un paquet .gos"
