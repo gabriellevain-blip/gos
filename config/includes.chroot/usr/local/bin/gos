@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-help}" in
+  off)
+    echo "GOS va redémarrer."
+    echo "Pour revenir à Windows, sélectionne Windows Boot Manager dans le menu de démarrage du PC."
+    read -r -p "Redémarrer maintenant ? [o/N] " answer
+    if [[ "$answer" =~ ^[oOyY]$ ]]; then
+      systemctl reboot --boot-loader-menu=5
+    fi
+    ;;
+  on)
+    echo "Tu es déjà dans GOS."
+    echo "Pour démarrer GOS depuis Windows, il faudra d'abord installer son entrée de démarrage sécurisée."
+    ;;
+  status)
+    echo "GOS V1 — session Live"
+    echo "Noyau : $(uname -r)"
+    echo "Architecture : $(uname -m)"
+    ;;
+  help|*)
+    echo "GOS — commandes"
+    echo "  gos status  Informations sur GOS"
+    echo "  gos off     Redémarrer et afficher le menu de démarrage si le PC le permet"
+    echo "  gos on      Aide pour le démarrage de GOS depuis Windows"
+    ;;
+esac
