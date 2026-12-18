@@ -12,6 +12,8 @@ GOS V1 est une première image Debian Live personnalisée, amorçable depuis une
 ## Commandes GOS
 
 - `gos status` : afficher les informations de la session.
+- `gos app inspect fichier.gos` : vérifier les métadonnées d’un paquet GOS.
+- `gos app install fichier.gos` : copier un paquet dans l’espace utilisateur sans exécuter son code.
 - `gos off` : demander un redémarrage et afficher le menu de démarrage du PC si le firmware le prend en charge.
 - `gos on` : afficher l’état actuel de la fonction de démarrage depuis Windows.
 
