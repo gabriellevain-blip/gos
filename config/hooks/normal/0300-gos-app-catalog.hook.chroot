@@ -1,0 +1,22 @@
+#!/bin/sh
+set -e
+
+# Catalogue système en lecture seule : les paquets intégrés sont fournis par l'administrateur du build.
+mkdir -p /usr/share/gos/catalog
+python3 - <<'PY'
+import json
+import zipfile
+
+manifest = {
+    "id": "goscreator",
+    "name": "GosCreator",
+    "version": "1.0.0",
+    "description": "Créer des applications HTML, CSS et JavaScript avec aperçu et export .gos.",
+    "entrypoint": "run.sh",
+}
+launcher = "#!/bin/sh\nexec /usr/local/bin/gos-creator\n"
+with zipfile.ZipFile("/usr/share/gos/catalog/GosCreator.gos", "w", zipfile.ZIP_DEFLATED) as package:
+    package.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    package.writestr("run.sh", launcher)
+PY
+chmod 0644 /usr/share/gos/catalog/GosCreator.gos
