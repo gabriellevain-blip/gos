@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Bureau natif GOS : shell GTK3 léger lancé dans la session XFCE."""
+import os
+import subprocess
+import sys
+from datetime import datetime
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+
+BLUE = "#4388ed"
+BG = "#101827"
+PANEL = "rgba(20,29,45,0.97)"
+TEXT = "#f4f6fb"
+MUTED = "#aab8cc"
+
+APPS = [
+    ("Fichiers", "📁", ["thunar"]),
+    ("Paramètres", "⚙️", ["xfce4-settings-manager"]),
+    ("Bloc-notes", "📝", ["mousepad"]),
+    ("Calculatrice", "🧮", ["galculator"]),
+    ("Calendrier", "📅", ["orage"]),
+    ("Platinium", "🌐", ["firefox-esr"]),
+    ("GOS Apps", "🛍️", ["gos", "app", "list"]),
+    ("Terminal", "⌨️", ["xfce4-terminal"]),
+    ("Gestionnaire de tâches", "📊", ["xfce4-taskmanager"]),
+]
+
+CSS = b"""
+* { font-family: 'Segoe UI', 'Noto Sans', sans-serif; }
+window.gos-desktop { background: #101827; color: #f4f6fb; }
+.gos-title { color: #ffffff; font-size: 30px; font-weight: 700; }
+.gos-subtitle { color: #d4deed; font-size: 13px; }
+.gos-icon { color: #f4f6fb; background: transparent; border: 1px solid transparent; border-radius: 12px; padding: 8px; }
+.gos-icon:hover { background: #ffffff22; border-color: #ffffff35; }
+.gos-symbol { font-size: 29px; }
+.gos-label { color: #f4f6fb; font-size: 12px; }
+.gos-panel { background: rgba(20,29,45,0.97); border-top: 1px solid #ffffff25; }
+.gos-panel button { color: #f4f6fb; background: #ffffff12; border: 1px solid #ffffff20; border-radius: 9px; padding: 7px 12px; }
+.gos-panel button:hover { background: #ffffff28; }
+.gos-clock { color: #f4f6fb; padding: 0 12px; }
+menu { background: #17243a; color: #f4f6fb; }
+menu menuitem { padding: 8px 18px; }
+menu menuitem:hover { background: #4388ed; }
+"""
+
+def launch(command):
+    try:
+        subprocess.Popen(command, start_new_session=True)
+    except FileNotFoundError:
+        dialog = Gtk.MessageDialog(
+            transient_for=None, flags=0, message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.OK,
+            text="Cette application n'est pas encore installée.")
+        dialog.format_secondary_text("Commande : " + " ".join(command))
+        dialog.run()
+        dialog.destroy()
+
+class GOSDesktop:
+    def __init__(self):
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.desktop = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        self.desktop.set_title("Bureau GOS")
+        self.desktop.set_decorated(False)
+        self.desktop.set_app_paintable(True)
+        self.desktop.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        self.desktop.set_skip_taskbar_hint(True)
+        self.desktop.set_skip_pager_hint(True)
+        self.desktop.get_style_context().add_class("gos-desktop")
+        self.desktop.connect("destroy", Gtk.main_quit)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root.set_margin_top(24)
+        root.set_margin_start(30)
+        root.set_halign(Gtk.Align.START)
+        root.set_valign(Gtk.Align.START)
+        title = Gtk.Label()
+        title.set_markup('<span size="30000" weight="bold" foreground="#ffffff">GOS</span>')
+        title.set_halign(Gtk.Align.START)
+        subtitle = Gtk.Label(label="Votre système. Votre espace.")
+        subtitle.get_style_context().add_class("gos-subtitle")
+        subtitle.set_halign(Gtk.Align.START)
+        root.pack_start(title, False, False, 0)
+        root.pack_start(subtitle, False, False, 2)
+
+        grid = Gtk.Grid()
+        grid.set_row_spacing(9)
+        grid.set_column_spacing(8)
+        grid.set_margin_top(28)
+        for index, (name, emoji, command) in enumerate(APPS):
+            button = Gtk.Button()
+            button.set_relief(Gtk.ReliefStyle.NONE)
+            button.get_style_context().add_class("gos-icon")
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            symbol = Gtk.Label(label=emoji)
+            symbol.get_style_context().add_class("gos-symbol")
+            label = Gtk.Label(label=name)
+            label.get_style_context().add_class("gos-label")
+            content.pack_start(symbol, False, False, 0)
+            content.pack_start(label, False, False, 0)
+            button.add(content)
+            button.set_tooltip_text("Ouvrir " + name)
+            button.connect("clicked", lambda _b, cmd=command: launch(cmd))
+            grid.attach(button, 0, index, 1, 1)
+        root.pack_start(grid, False, False, 0)
+        self.desktop.add(root)
+
+        self.panel = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        self.panel.set_title("GOS Barre des tâches")
+        self.panel.set_decorated(False)
+        self.panel.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.panel.set_skip_taskbar_hint(True)
+        self.panel.set_skip_pager_hint(True)
+        self.panel.set_keep_above(True)
+        self.panel.get_style_context().add_class("gos-panel")
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bar.set_margin_start(8)
+        bar.set_margin_end(8)
+        start = Gtk.Button(label="⊞  Démarrer")
+        start.connect("clicked", self.show_start_menu)
+        bar.pack_start(start, False, False, 0)
+        for name, emoji, command in APPS[:6]:
+            b = Gtk.Button(label=emoji)
+            b.set_tooltip_text(name)
+            b.connect("clicked", lambda _b, cmd=command: launch(cmd))
+            bar.pack_start(b, False, False, 0)
+        spacer = Gtk.Box()
+        bar.pack_start(spacer, True, True, 0)
+        quick = Gtk.Button(label="⚙")
+        quick.set_tooltip_text("Accès rapide")
+        quick.connect("clicked", self.show_quick_menu)
+        bar.pack_start(quick, False, False, 0)
+        self.clock = Gtk.Label()
+        self.clock.get_style_context().add_class("gos-clock")
+        bar.pack_start(self.clock, False, False, 0)
+        self.panel.add(bar)
+        self.update_clock()
+        GLib.timeout_add_seconds(15, self.update_clock)
+
+        self.desktop.show_all()
+        self.panel.show_all()
+        self.position_windows()
+        self.desktop.connect("configure-event", self.on_configure)
+        self.panel.connect("configure-event", self.on_configure)
+
+    def position_windows(self):
+        screen = Gdk.Screen.get_default()
+        width, height = screen.get_width(), screen.get_height()
+        self.desktop.move(0, 0)
+        self.desktop.resize(width, height)
+        self.panel.move(0, height - 52)
+        self.panel.resize(width, 52)
+
+    def on_configure(self, *_args):
+        GLib.idle_add(self.position_windows)
+        return False
+
+    def update_clock(self):
+        self.clock.set_text(datetime.now().strftime("%H:%M  ·  %d/%m/%Y"))
+        return True
+
+    def menu_item(self, menu, label, command):
+        item = Gtk.MenuItem(label=label)
+        item.connect("activate", lambda _i: launch(command))
+        menu.append(item)
+
+    def show_start_menu(self, button):
+        menu = Gtk.Menu()
+        heading = Gtk.MenuItem(label="Applications GOS")
+        heading.set_sensitive(False)
+        menu.append(heading)
+        for name, emoji, command in APPS:
+            self.menu_item(menu, emoji + "  " + name, command)
+        menu.append(Gtk.SeparatorMenuItem())
+        self.menu_item(menu, "🔔  Notifications", ["xfce4-notifyd-config"])
+        self.menu_item(menu, "⏻  Quitter GOS", ["gos", "off"])
+        menu.show_all()
+        menu.popup_at_widget(button, Gdk.Gravity.NORTH_WEST, Gdk.Gravity.SOUTH_WEST, None)
+
+    def show_quick_menu(self, button):
+        menu = Gtk.Menu()
+        self.menu_item(menu, "Paramètres", ["xfce4-settings-manager"])
+        self.menu_item(menu, "Son", ["pavucontrol"])
+        self.menu_item(menu, "Réseau", ["nm-connection-editor"])
+        self.menu_item(menu, "Batterie", ["xfce4-power-manager-settings"])
+        self.menu_item(menu, "Gestionnaire de tâches", ["xfce4-taskmanager"])
+        menu.show_all()
+        menu.popup_at_widget(button, Gdk.Gravity.NORTH_EAST, Gdk.Gravity.SOUTH_EAST, None)
+
+if __name__ == "__main__":
+    if "--settings" in sys.argv:
+        launch(["xfce4-settings-manager"])
+        sys.exit(0)
+    GOSDesktop()
+    Gtk.main()
