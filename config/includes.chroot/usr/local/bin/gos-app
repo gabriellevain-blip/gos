@@ -20,7 +20,8 @@ def read_package(path):
     package = Path(path)
     if package.suffix.lower() != ".gos":
         raise ValueError("Le fichier doit porter l'extension .gos.")
-    with zipfile.ZipFile(package) as archive:
+    archive = zipfile.ZipFile(package)
+    try:
         entries = archive.infolist()
         if len(entries) > MAX_FILES:
             raise ValueError("Paquet refusé : trop de fichiers.")
@@ -48,12 +49,12 @@ def read_package(path):
         if not APP_ID.fullmatch(manifest["id"]):
             raise ValueError("Identifiant invalide : minuscules, chiffres, points et tirets uniquement.")
         return archive, manifest, entries
+    except Exception:
+        archive.close()
+        raise
 
 
 def inspect(path):
-    with zipfile.ZipFile(path) as archive:
-        # Réutilise toutes les validations avant d'afficher les métadonnées.
-        archive.close()
     archive, manifest, entries = read_package(path)
     archive.close()
     print(f'{manifest["name"]} ({manifest["id"]})')
