@@ -10,7 +10,7 @@ on:
       - "config/hooks/normal/**"
       - "config/includes.chroot/etc/skel/**"
       - "config/package-lists/gos.list.chroot"
-      - ".github/workflows/check-gos.yml"
+      - "windows/**"\n      - ".github/workflows/check-gos.yml"
   pull_request:
     paths:
       - "config/includes.chroot/usr/local/bin/gos"
