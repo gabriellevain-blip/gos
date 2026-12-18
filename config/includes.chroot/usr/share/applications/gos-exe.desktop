@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ouvrir avec Wine (GOS)
+Comment=Lancer un programme Windows compatible avec Wine
+Exec=/usr/local/bin/gos-exe %f
+Terminal=false
+Icon=wine
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;
