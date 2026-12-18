@@ -51,6 +51,12 @@ Le gestionnaire graphique `gos-app-center` permet de choisir un fichier `.gos`, 
 
 L'application graphique GOS Update ouvre les commandes de mise à jour dans un terminal afin que les demandes d'autorisation restent visibles. Pour le moment, elle utilise les dépôts APT de Debian via `gos update check` et `gos update install`. Elle ne fournit pas encore un serveur central de versions GOS, des mises à jour signées des applications .gos, un historique GOS ou un mécanisme de retour arrière. En session Live USB, les mises à jour système sont refusées car elles ne seraient pas conservées.
 
+### GosCreator
+
+GosCreator est ajouté au menu et au bureau. Il fournit un éditeur HTML/CSS/JavaScript, un aperçu en direct et une palette d'éléments (titre, texte, bouton, champ, image et carte) qui insèrent du code dans l'éditeur. L'export fabrique un paquet `.gos` avec un manifeste, le projet `index.html` et un lanceur qui ouvre le projet dans Firefox ESR.
+
+Cette première version ne prétend pas prendre en charge tous les langages : l'aperçu intégré est réservé au HTML, au CSS et au JavaScript. L'édition visuelle modifie le code en insérant des composants prédéfinis ; l'édition libre du code est disponible à côté. Les projets exportés sont des applications web locales ouvertes par Firefox, pas encore des applications natives GTK.
+
 ### Limites actuelles de cette étape
 
 Cette version est un premier bureau natif GOS construit au-dessus de XFCE/Linux, pas encore un système entièrement indépendant. Le gestionnaire de fenêtres XFWM et plusieurs applications restent des composants Linux standards. Le compte utilisateur, la persistance USB/installation, GosCreator, le magasin distant administré, la signature des paquets et le mécanisme de mise à jour GOS indépendant restent à développer. Aucune partition Windows ni entrée UEFI n'est modifiée par cette mise à jour.
