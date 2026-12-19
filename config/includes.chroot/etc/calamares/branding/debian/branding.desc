@@ -1,0 +1,33 @@
+---
+componentName: debian
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
+
+strings:
+  productName: GOS
+  shortProductName: GOS
+  version: "1.0"
+  shortVersion: "1.0"
+  versionedName: "GOS 1.0"
+  shortVersionedName: GOS
+  bootloaderEntryName: Debian
+
+sidebar: widget
+navigation: widget
+
+images:
+  productLogo: "gos-logo.svg"
+  productIcon: "gos-logo.svg"
+  productWelcome: "gos-logo.svg"
+
+slideshow: "show.qml"
+slideshowAPI: 2
+
+style:
+  SidebarBackground: "#101827"
+  SidebarText: "#FFFFFF"
+  SidebarTextCurrent: "#FFFFFF"
+  SidebarBackgroundCurrent: "#1B2940"
