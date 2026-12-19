@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -184,7 +185,7 @@ class GOSDesktop:
         return False
 
     def update_clock(self):
-        self.clock.set_text(datetime.now().strftime("%H:%M  ·  %d/%m/%Y"))
+        self.clock.set_text(datetime.now(ZoneInfo("Europe/Paris")).strftime("%H:%M  ·  %d/%m/%Y"))
         return True
 
     def refresh_tasks(self):
