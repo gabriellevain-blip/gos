@@ -142,7 +142,11 @@ case "${1:-help}" in
     update_system "${2:-help}"
     ;;
   channel-update)
-    exec /usr/local/bin/gos-channel-update "${2:-check}"
+    if [[ "${2:-check}" == "install" ]]; then
+      run_as_root /usr/local/bin/gos-channel-update install
+    else
+      exec /usr/local/bin/gos-channel-update check
+    fi
     ;;
   app)
     shift
