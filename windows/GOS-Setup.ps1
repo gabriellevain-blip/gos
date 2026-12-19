@@ -140,11 +140,11 @@ function Remove-GosBoot {
     if (-not $guid) { throw 'Aucune entrée GOS trouvée.' }
     $confirm = [System.Windows.Forms.MessageBox]::Show(
         'Retirer uniquement l’entrée GOS du menu de démarrage ? Les fichiers Windows et les partitions ne seront pas touchés.',
-        'Désinstaller le démarrage GOS', 'YesNo', 'Warning')
+        'Retirer le démarrage Live', 'YesNo', 'Warning')
     if ($confirm -ne 'Yes') { return }
     Run-External 'bcdedit.exe' @('/displayorder', $guid, '/remove')
     Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
-    [System.Windows.Forms.MessageBox]::Show('L’entrée GOS a été retirée.','GOS Setup') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show('L’entrée de démarrage Live a été retirée.','GOS Setup') | Out-Null
 }
 
 if (-not (Test-Admin)) {
@@ -209,7 +209,7 @@ $install.Add_Click({
 })
 $form.Controls.Add($install)
 $remove = New-Object Windows.Forms.Button
-$remove.Text = 'Retirer GOS'
+$remove.Text = 'Retirer l’entrée Live'
 $remove.Location = New-Object Drawing.Point(475, 335)
 $remove.Size = New-Object Drawing.Size(95, 34)
 $remove.BackColor = [Drawing.Color]::FromArgb(52, 68, 93)
