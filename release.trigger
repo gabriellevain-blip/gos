@@ -15,3 +15,5 @@ GOS Beta 1.0 branding pass: GOS hostname, OS release identity, live session user
 GOS Update beta: refreshed graphical updater, clarified Live-session limitations, safer APT package updates without automatic removals. Package updates only; no GOS release channel yet.
 
 GOS Update channel: GitHub release feed for GOS component bundles; GUI separates GOS updates from Debian package updates.
+
+GOS Update channel client and graphical updater integration finalized for beta testing.
