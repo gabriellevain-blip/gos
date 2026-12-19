@@ -20,3 +20,5 @@ GOS Update channel client and graphical updater integration finalized for beta t
 
 GOS Update privilege handling finalized for installed systems.
 GOS visual refresh: greeter GTK sombre, thème applications et menu Démarrer avec recherche.
+
+GOS Platinum browser integration: renamed browser launcher, added dedicated Platinum command using Firefox ESR for full URL navigation.
