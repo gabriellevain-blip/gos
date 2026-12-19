@@ -1,0 +1,48 @@
+name: Construire GOS Setup Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "windows/GOS-Setup.ps1"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+
+      - name: Compiler GOS Setup en EXE
+        shell: pwsh
+        run: |
+          Install-Module ps2exe -Scope CurrentUser -Force -AllowClobber
+          New-Item -ItemType Directory -Force -Path output | Out-Null
+          Invoke-PS2EXE -inputFile .\windows\GOS-Setup.ps1 -outputFile .\output\GOS-Setup.exe -noConsole -requireAdmin -title "GOS Setup" -product "GOS" -version "1.0.0.0"
+
+      - name: Publier l'artefact de test
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOS-SETUP
+          path: output/GOS-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Mettre à jour GOS Setup sur la version de test
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gos-installer-test
+          name: GOS Setup — version de test
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: output/GOS-Setup.exe
+          body: |
+            Programme de préparation GOS pour le Lenovo de test.
+            Le programme vérifie la compatibilité, télécharge et vérifie l'ISO, puis ajoute l'entrée de démarrage GOS.
+            Il ne redimensionne et ne formate aucune partition Windows.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
