@@ -6,7 +6,7 @@ Add-Type -AssemblyName System.Drawing
 $ReleaseTag = 'gos-installer-test'
 $OwnerRepo = 'gabriellevain-blip/gos'
 $WorkDir = Join-Path $env:SystemDrive 'GOS-Setup'
-$IsoPath = Join-Path $WorkDir 'GOS-V1-amd64.iso'
+$IsoPath = Join-Path $env:SystemDrive 'GOS-V1-amd64.iso'
 $EspLetter = 'Z:'
 
 function Show-Error([string]$Message) {
