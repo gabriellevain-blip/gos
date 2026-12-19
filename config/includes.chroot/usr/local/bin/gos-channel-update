@@ -41,7 +41,7 @@ def safe_member(name):
     s = str(p)
     if s in ("usr", "usr/local", "usr/local/bin", "usr/share", "usr/share/applications", "usr/share/gos"):
         return True
-    return s == "usr/local/bin/gos" or s.startswith("usr/local/bin/gos-") or s.startswith("usr/share/applications/gos-") or s == "usr/share/gos/version"
+    return s in ("usr/local/bin/gos", "usr/local/bin/gos-shell") or s.startswith("usr/local/bin/gos-") or s.startswith("usr/share/applications/gos-") or s == "usr/share/gos/version"
 
 def check():
     tag, assets = latest_release()
