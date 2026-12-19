@@ -44,3 +44,5 @@ Fix GOS desktop input: use interactive normal window hint and keep below applica
 GOS desktop input responsiveness fix: remove recursive configure-event repositioning loop.
 
 GOS installer: launch Calamares from the GOS desktop with explicit partition-choice warning and no preselected disk operation.
+
+GOS Setup Windows bootstrapper: build EXE, download and verify split ISO assets, UEFI compatibility checks, safe Windows boot entry and rollback UI.
