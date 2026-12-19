@@ -83,6 +83,7 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
     $expected = ((Get-Content "$IsoPath.sha256" -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
     $actual = (Get-FileHash -LiteralPath $IsoPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actual -ne $expected) { throw 'La vérification de l’ISO a échoué. Le fichier téléchargé est incomplet ou altéré.' }
+    Remove-Item -LiteralPath $partA, $partB, "$IsoPath.sha256" -Force -ErrorAction SilentlyContinue
 
     $StatusLabel.Text = 'Préparation du démarrage Windows…'
     [System.Windows.Forms.Application]::DoEvents()
