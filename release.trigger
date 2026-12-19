@@ -40,3 +40,5 @@ Fix GTK CSS parser: replace unsupported 8-digit hex alpha colors with rgba().
 Fix remaining GTK CSS invalid alpha hex values on taskbar buttons.
 
 Fix GOS desktop input: use interactive normal window hint and keep below application windows.
+
+GOS desktop input responsiveness fix: remove recursive configure-event repositioning loop.
