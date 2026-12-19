@@ -143,9 +143,9 @@ case "${1:-help}" in
     ;;
   channel-update)
     if [[ "${2:-check}" == "install" ]]; then
-      run_as_root /usr/local/bin/gos-channel-update install
+      run_as_root python3 /usr/local/bin/gos-channel-update install
     else
-      exec /usr/local/bin/gos-channel-update check
+      exec python3 /usr/local/bin/gos-channel-update check
     fi
     ;;
   app)
