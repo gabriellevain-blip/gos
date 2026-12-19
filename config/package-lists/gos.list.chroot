@@ -18,6 +18,7 @@ xfce4-power-manager
 xfce4-notifyd
 ristretto
 lightdm
+lightdm-gtk-greeter
 plymouth
 plymouth-themes
 network-manager
