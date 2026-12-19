@@ -6,6 +6,7 @@ on:
     paths:
       - "config/includes.chroot/usr/local/bin/gos"
       - "config/includes.chroot/usr/local/bin/gos-*"
+      - "config/includes.chroot/usr/local/bin/gos-shell"
       - "config/includes.chroot/usr/share/applications/gos-*.desktop"
       - ".github/workflows/publish-gos-updates.yml"
 
@@ -24,6 +25,7 @@ jobs:
           set -euo pipefail
           mkdir -p package/usr/local/bin package/usr/share/applications package/usr/share/gos
           install -m 0755 config/includes.chroot/usr/local/bin/gos package/usr/local/bin/gos
+          install -m 0755 config/includes.chroot/usr/local/bin/gos-shell package/usr/local/bin/gos-shell
           for f in config/includes.chroot/usr/local/bin/gos-*; do
             [ -f "$f" ] || continue
             install -m 0755 "$f" "package/usr/local/bin/$(basename "$f")"
