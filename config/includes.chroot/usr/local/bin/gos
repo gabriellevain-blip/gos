@@ -38,17 +38,17 @@ update_system() {
       run_as_root apt-get update
       echo
       echo "Mises à jour disponibles (simulation, aucune installation) :"
-      run_as_root apt-get --simulate full-upgrade
+      run_as_root apt-get --simulate upgrade
       ;;
     install)
       echo "Préparation des mises à jour..."
       run_as_root apt-get update
       echo
-      echo "Les paquets système vont être mis à jour."
+      echo "Les paquets système vont être mis à jour (sans suppression automatique de paquets)."
       read -r -p "Continuer ? [o/N] " answer
       if [[ "$answer" =~ ^[oOyY]$ ]]; then
-        run_as_root apt-get full-upgrade
-        echo "Mise à jour terminée."
+        run_as_root apt-get upgrade
+        echo "Mise à jour des paquets terminée."\n        echo "Cette commande ne met pas à niveau la version majeure de GOS ni les fichiers spécifiques du projet."
         echo "Un redémarrage peut être nécessaire pour certains composants."
       else
         echo "Mise à jour annulée. Aucun paquet n'a été installé."
