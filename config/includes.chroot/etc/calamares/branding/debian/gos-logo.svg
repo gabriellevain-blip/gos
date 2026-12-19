@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101827"/>
+      <stop offset="1" stop-color="#244b80"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" rx="34" fill="url(#bg)"/>
+  <text x="320" y="205" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="116" font-weight="700" fill="#ffffff">GOS</text>
+  <rect x="240" y="245" width="160" height="8" rx="4" fill="#4388ed"/>
+</svg>
