@@ -10,6 +10,15 @@ chmod 0755 /usr/local/bin/gos-creator
 chmod 0755 /usr/local/bin/gos-settings
 chmod 0755 /usr/local/bin/gos-exe
 chmod 0755 /usr/local/bin/gos-installer
+
+# Create Platinium during the chroot hook so it is present and executable
+# before the image is assembled (the chroot include is applied later).
+cat > /usr/local/bin/platinium <<'EOF'
+#!/bin/sh
+# Platinium — navigateur Internet de GOS.
+# Première version fonctionnelle basée sur Firefox ESR.
+exec firefox-esr "$@"
+EOF
 chmod 0755 /usr/local/bin/platinium
 
 if [ -d /etc/skel/Desktop ]; then
