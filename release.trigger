@@ -32,3 +32,5 @@ GOS Platinium build fix: generate executable browser launcher in chroot hook bef
 GOS visual correction: radial navy wallpaper, desktop heading and clickable Start menu entries.
 
 GOS desktop startup fix: replace XFCE desktop/panel and persist startup errors.
+
+GOS safe desktop fallback: keep XFCE until GOS window is confirmed visible.
