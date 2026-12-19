@@ -49,8 +49,8 @@ window.gos-desktop { background-color: #101827; background-image: url('file:///u
 .gos-start button.app-entry { background: transparent; border-color: transparent; border-radius: 9px; padding: 2px; }
 .gos-start button.app-entry:hover { background: #4388ed; }
 .gos-start button:hover { background: #4388ed; }
-.gos-panel button { color: #f4f6fb; background: #ffffff12; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 7px 12px; }
-.gos-panel button:hover { background: #ffffff28; }
+.gos-panel button { color: #f4f6fb; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 7px 12px; }
+.gos-panel button:hover { background: rgba(255,255,255,0.16); }
 .gos-clock { color: #f4f6fb; padding: 0 12px; }
 menu { background: #17243a; color: #f4f6fb; }
 menu menuitem { padding: 8px 18px; }
