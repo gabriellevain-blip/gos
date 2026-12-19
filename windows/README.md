@@ -28,3 +28,11 @@ Ce parcours Windows n'est pas encore validé sur du matériel réel. Le chargeur
 5. Répéter uniquement ensuite sur le Lenovo de test, après sauvegarde de ses données.
 
 La session Live n'est pas une installation permanente. Le scénario d'installation doit être validé avant de le considérer prêt pour les utilisateurs.
+
+## GOS Setup pour Windows — version de test
+
+Le workflow de publication construit `GOS-Setup.exe`. Le programme télécharge l'ISO depuis la version de test GitHub, vérifie son SHA-256, copie le chargeur UEFI dans la partition EFI et ajoute l'entrée GOS au menu Windows Boot Manager.
+
+Cette étape ne redimensionne, ne formate et ne supprime aucune partition. Elle modifie toutefois le menu de démarrage et ajoute le fichier ISO à la racine du disque Windows (`C:\\GOS-V1-amd64.iso`). Au redémarrage, GOS démarre en session Live ; l'installation permanente est ensuite lancée depuis le raccourci **Installer GOS**.
+
+Le programme s'arrête si le PC n'est pas en UEFI, si Secure Boot est activé ou si BitLocker protège le disque système. Ne désactive pas Secure Boot pour contourner ce blocage. Cette version est réservée au Lenovo de test et n'est pas encore validée pour une diffusion publique.
