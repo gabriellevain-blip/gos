@@ -39,7 +39,14 @@ window.gos-desktop { background-color: #101827; background-image: url('file:///u
 .gos-icon:hover { background: #ffffff22; border-color: #ffffff35; }
 .gos-symbol { font-size: 29px; }
 .gos-label { color: #f4f6fb; font-size: 12px; }
-.gos-panel { background: rgba(20,29,45,0.97); border-top: 1px solid #ffffff25; }
+.gos-panel { background: rgba(16,23,37,0.94); border-top: 1px solid #ffffff25; }
+.gos-start { background: #101b2d; color: #f4f6fb; border: 1px solid #ffffff30; border-radius: 16px; }
+.gos-start entry { background: #1b2a40; color: #ffffff; border: 1px solid #ffffff25; border-radius: 9px; padding: 9px; }
+.gos-start list { background: transparent; color: #f4f6fb; }
+.gos-start row { background: transparent; border-radius: 9px; }
+.gos-start row:hover { background: #4388ed; }
+.gos-start button { background: #1b2a40; color: #f4f6fb; border: 1px solid #ffffff25; border-radius: 9px; padding: 8px; }
+.gos-start button:hover { background: #4388ed; }
 .gos-panel button { color: #f4f6fb; background: #ffffff12; border: 1px solid #ffffff20; border-radius: 9px; padding: 7px 12px; }
 .gos-panel button:hover { background: #ffffff28; }
 .gos-clock { color: #f4f6fb; padding: 0 12px; }
@@ -215,17 +222,64 @@ class GOSDesktop:
         menu.append(item)
 
     def show_start_menu(self, button):
-        menu = Gtk.Menu()
-        heading = Gtk.MenuItem(label="Applications GOS")
-        heading.set_sensitive(False)
-        menu.append(heading)
+        if getattr(self, "start_window", None):
+            self.start_window.destroy()
+        window = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        window.set_title("Menu GOS")
+        window.set_decorated(False)
+        window.set_keep_above(True)
+        window.set_skip_taskbar_hint(True)
+        window.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+        window.set_default_size(360, 500)
+        window.get_style_context().add_class("gos-start")
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        outer.set_border_width(16)
+        heading = Gtk.Label()
+        heading.set_markup('<span size="large" weight="bold">GOS</span>  <span foreground="#aab8cc">Applications</span>')
+        heading.set_halign(Gtk.Align.START)
+        outer.pack_start(heading, False, False, 0)
+        search = Gtk.SearchEntry()
+        search.set_placeholder_text("Rechercher une application…")
+        outer.pack_start(search, False, False, 0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        listing = Gtk.ListBox()
+        listing.set_selection_mode(Gtk.SelectionMode.NONE)
+        scroll.add(listing)
+        outer.pack_start(scroll, True, True, 0)
         for name, emoji, command in APPS:
-            self.menu_item(menu, emoji + "  " + name, command)
-        menu.append(Gtk.SeparatorMenuItem())
-        self.menu_item(menu, "🔔  Notifications", ["xfce4-notifyd-config"])
-        self.menu_item(menu, "⏻  Quitter GOS", ["gos", "off"])
-        menu.show_all()
-        menu.popup_at_widget(button, Gdk.Gravity.NORTH_WEST, Gdk.Gravity.SOUTH_WEST, None)
+            row = Gtk.ListBoxRow()
+            row.app_name = name.lower()
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            line.set_border_width(8)
+            symbol = Gtk.Label(label=emoji)
+            symbol.set_size_request(34, -1)
+            label = Gtk.Label(label=name)
+            label.set_halign(Gtk.Align.START)
+            line.pack_start(symbol, False, False, 0)
+            line.pack_start(label, True, True, 0)
+            row.add(line)
+            row.connect("activate", lambda _r, cmd=command: (launch(cmd), window.destroy()))
+            listing.add(row)
+        search.connect("search-changed", self.filter_start_apps, listing)
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        settings = Gtk.Button(label="⚙ Paramètres")
+        settings.connect("clicked", lambda _b: (launch(["gos-settings"]), window.destroy()))
+        power = Gtk.Button(label="⏻ Quitter")
+        power.connect("clicked", lambda _b: (launch(["gos", "off"]), window.destroy()))
+        footer.pack_start(settings, True, True, 0)
+        footer.pack_start(power, False, False, 0)
+        outer.pack_start(footer, False, False, 0)
+        window.add(outer)
+        window.show_all()
+        window.move(12, max(12, Gdk.Screen.get_default().get_height() - 565))
+        search.grab_focus()
+        self.start_window = window
+
+    def filter_start_apps(self, entry, listing):
+        query = entry.get_text().strip().lower()
+        for row in listing.get_children():
+            row.set_visible(not query or query in row.app_name)
 
     def show_quick_menu(self, button):
         menu = Gtk.Menu()
