@@ -36,20 +36,20 @@ window.gos-desktop { background-color: #101827; background-image: url('file:///u
 .gos-title { color: #ffffff; font-size: 30px; font-weight: 700; }
 .gos-subtitle { color: #d4deed; font-size: 13px; }
 .gos-icon { color: #f4f6fb; background: transparent; border: 1px solid transparent; border-radius: 12px; padding: 8px; }
-.gos-icon:hover { background: #ffffff22; border-color: #ffffff35; }
+.gos-icon:hover { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.21); }
 .gos-symbol { font-size: 29px; }
 .gos-label { color: #f4f6fb; font-size: 12px; }
-.gos-panel { background: rgba(16,23,37,0.94); border-top: 1px solid #ffffff25; }
-.gos-start { background: #101b2d; color: #f4f6fb; border: 1px solid #ffffff30; border-radius: 16px; }
-.gos-start entry { background: #1b2a40; color: #ffffff; border: 1px solid #ffffff25; border-radius: 9px; padding: 9px; }
+.gos-panel { background: rgba(16,23,37,0.94); border-top: 1px solid rgba(255,255,255,0.15); }
+.gos-start { background: #101b2d; color: #f4f6fb; border: 1px solid rgba(255,255,255,0.19); border-radius: 16px; }
+.gos-start entry { background: #1b2a40; color: #ffffff; border: 1px solid rgba(255,255,255,0.15); border-radius: 9px; padding: 9px; }
 .gos-start list { background: transparent; color: #f4f6fb; }
 .gos-start row { background: transparent; border-radius: 9px; }
 .gos-start row:hover { background: #4388ed; }
-.gos-start button { background: #1b2a40; color: #f4f6fb; border: 1px solid #ffffff25; border-radius: 9px; padding: 8px; }
+.gos-start button { background: #1b2a40; color: #f4f6fb; border: 1px solid rgba(255,255,255,0.15); border-radius: 9px; padding: 8px; }
 .gos-start button.app-entry { background: transparent; border-color: transparent; border-radius: 9px; padding: 2px; }
 .gos-start button.app-entry:hover { background: #4388ed; }
 .gos-start button:hover { background: #4388ed; }
-.gos-panel button { color: #f4f6fb; background: #ffffff12; border: 1px solid #ffffff20; border-radius: 9px; padding: 7px 12px; }
+.gos-panel button { color: #f4f6fb; background: #ffffff12; border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; padding: 7px 12px; }
 .gos-panel button:hover { background: #ffffff28; }
 .gos-clock { color: #f4f6fb; padding: 0 12px; }
 menu { background: #17243a; color: #f4f6fb; }
