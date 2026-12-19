@@ -38,3 +38,5 @@ GOS safe desktop fallback: keep XFCE until GOS window is confirmed visible.
 Fix GTK CSS parser: replace unsupported 8-digit hex alpha colors with rgba().
 
 Fix remaining GTK CSS invalid alpha hex values on taskbar buttons.
+
+Fix GOS desktop input: use interactive normal window hint and keep below application windows.
