@@ -13,7 +13,7 @@ strings:
   shortVersion: "1.0"
   versionedName: "GOS 1.0"
   shortVersionedName: GOS
-  bootloaderEntryName: Debian
+  bootloaderEntryName: GOS
 
 sidebar: widget
 navigation: widget
