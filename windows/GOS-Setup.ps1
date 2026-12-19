@@ -151,7 +151,7 @@ $desc.Location = New-Object Drawing.Point(30, 82)
 $desc.Size = New-Object Drawing.Size(540, 70)
 $form.Controls.Add($desc)
 $warning = New-Object Windows.Forms.Label
-$warning.Text = "Version de test : UEFI requis, Secure Boot doit être désactivé et BitLocker ne doit pas protéger le disque système. L’installation de GOS se fera ensuite depuis la session Live. Ne lance ce test que sur le Lenovo de test."
+$warning.Text = "Version de test : UEFI requis, si Secure Boot est activé, le programme s'arrête : ne le désactive pas pour ce test. BitLocker ne doit pas protéger le disque système. L’installation de GOS se fera ensuite depuis la session Live. Ne lance ce test que sur le Lenovo de test."
 $warning.Location = New-Object Drawing.Point(30, 165)
 $warning.Size = New-Object Drawing.Size(540, 85)
 $warning.ForeColor = [Drawing.Color]::FromArgb(255, 205, 120)
