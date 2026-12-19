@@ -42,3 +42,5 @@ Fix remaining GTK CSS invalid alpha hex values on taskbar buttons.
 Fix GOS desktop input: use interactive normal window hint and keep below application windows.
 
 GOS desktop input responsiveness fix: remove recursive configure-event repositioning loop.
+
+GOS installer: launch Calamares from the GOS desktop with explicit partition-choice warning and no preselected disk operation.
