@@ -1,18 +1,53 @@
 #!/bin/sh
-# Lance le bureau GOS à la place du bureau XFCE standard.
+# Démarre GOS sans jamais supprimer le bureau de secours avant validation.
 LOG_DIR="${HOME}/.cache"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/gos-shell-startup.log"
-{
-  echo "===== Démarrage GOS : $(date -Is) ====="
-  sleep 3
-  # XFCE's desktop and panel would otherwise cover the GOS desktop.
-  if command -v xfce4-panel >/dev/null 2>&1; then
-    xfce4-panel --quit >/dev/null 2>&1 || true
+exec >>"$LOG_FILE" 2>&1
+
+echo "===== Démarrage GOS : $(date -Is) ====="
+
+# Laisser XFCE démarrer normalement : il reste le bureau de secours.
+sleep 3
+
+/usr/local/bin/gos-shell &
+GOS_PID=$!
+echo "gos-shell lancé (PID $GOS_PID), attente de la fenêtre..."
+
+# Ne masquer XFCE que si la fenêtre GOS est réellement visible.
+VISIBLE=0
+i=0
+while [ "$i" -lt 15 ]; do
+  if ! kill -0 "$GOS_PID" 2>/dev/null; then
+    echo "ERREUR : gos-shell s'est arrêté avant d'afficher son bureau."
+    wait "$GOS_PID"
+    echo "Code de sortie : $?"
+    exit 1
   fi
-  if command -v xfdesktop >/dev/null 2>&1; then
-    xfdesktop --quit >/dev/null 2>&1 || true
+  if command -v wmctrl >/dev/null 2>&1 && wmctrl -l 2>/dev/null | grep -q "Bureau GOS"; then
+    VISIBLE=1
+    break
   fi
   sleep 1
-  exec /usr/local/bin/gos-shell
-} >>"$LOG_FILE" 2>&1
+  i=$((i + 1))
+done
+
+if [ "$VISIBLE" -eq 1 ]; then
+  echo "Fenêtre GOS détectée : arrêt des éléments visuels XFCE."
+  command -v xfce4-panel >/dev/null 2>&1 && xfce4-panel --quit >/dev/null 2>&1 || true
+  command -v xfdesktop >/dev/null 2>&1 && xfdesktop --quit >/dev/null 2>&1 || true
+else
+  echo "AVERTISSEMENT : fenêtre GOS non détectée. XFCE est conservé comme secours."
+fi
+
+wait "$GOS_PID"
+STATUS=$?
+echo "gos-shell terminé avec le code $STATUS."
+
+# En cas de fermeture ou de plantage de GOS, rétablir le bureau XFCE.
+if [ "$STATUS" -ne 0 ] || [ "$VISIBLE" -ne 1 ]; then
+  echo "Restauration du bureau XFCE de secours."
+  command -v xfdesktop >/dev/null 2>&1 && xfdesktop >/dev/null 2>&1 &
+  command -v xfce4-panel >/dev/null 2>&1 && xfce4-panel >/dev/null 2>&1 &
+fi
+exit "$STATUS"
