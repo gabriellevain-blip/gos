@@ -9,3 +9,5 @@ GOS installer diagnostics improved: read-only partition inventory, unallocated-s
 Experimental GOS UEFI no-USB bootloader bundled in ISO; Windows boot setup script gated by checks and explicit confirmation.
 
 GOS UEFI ISO bootloader and guarded Windows install/rollback scripts updated; rebuild with corrected ISO verification.
+
+GOS Beta 1.0 branding pass: GOS hostname, OS release identity, live session username and Debian installer shortcut cleanup.
