@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Installer GOS
+GenericName=Installateur de GOS
+Exec=calamares-install-debian
+Comment=Installer GOS sur cet ordinateur
+Icon=install-debian
+Terminal=false
+Categories=Qt;System;
+StartupWMClass=calamares
+StartupNotify=True
