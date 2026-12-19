@@ -83,7 +83,7 @@ jobs:
         run: |
           Install-Module ps2exe -Scope CurrentUser -Force -AllowClobber
           New-Item -ItemType Directory -Force -Path output | Out-Null
-          Invoke-PS2EXE -inputFile .\windows\GOS-Setup.ps1 -outputFile .\output\GOS-Setup.exe -noConsole -title "GOS Setup" -product "GOS" -version "1.0.0.0"
+          Invoke-PS2EXE -inputFile .\windows\GOS-Setup.ps1 -outputFile .\output\GOS-Setup.exe -noConsole -requireAdmin -title "GOS Setup" -product "GOS" -version "1.0.0.0"
 
       - name: Publier GOS Setup en artefact
         uses: actions/upload-artifact@v4
