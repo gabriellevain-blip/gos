@@ -33,7 +33,7 @@ jobs:
             install -m 0644 "$f" package/usr/share/applications/
           done
           echo "GOS $(git rev-parse --short HEAD)" > package/usr/share/gos/version
-          tar -czf gos-system-update.tar.gz -C package .
+          tar -czf gos-system-update.tar.gz -C package usr/local/bin/gos usr/local/bin/gos-* usr/share/applications/gos-*.desktop usr/share/gos/version
           sha256sum gos-system-update.tar.gz > gos-system-update.sha256
       - name: Publier le canal de mises à jour GOS
         uses: softprops/action-gh-release@v2
