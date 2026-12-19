@@ -33,7 +33,7 @@ La session XFCE sert de base technique, mais son bureau et son panneau d'origine
 
 La session utilisateur lance automatiquement `gos-shell`, un bureau GTK natif. Il reprend le thème bleu nuit, le logo GOS, les raccourcis, le menu Démarrer, une barre inférieure, les boutons des fenêtres ouvertes, l'horloge et l'accès rapide. Les panneaux et le bureau XFCE d'origine sont masqués pour éviter un double bureau ; XFWM reste le gestionnaire de fenêtres qui affiche les applications Linux natives.
 
-Applications fournies : Fichiers (Thunar), centre de Paramètres GOS (écran, clavier, souris, Bluetooth, imprimantes, son, réseau, batterie), Bloc-notes (Mousepad), Calculatrice (Galculator), Calendrier (Orage), Platinum (Firefox ESR), Terminal, Gestionnaire de tâches, GOS Apps et GOS Update.
+Applications fournies : Fichiers (Thunar), centre de Paramètres GOS (écran, clavier, souris, Bluetooth, imprimantes, son, réseau, batterie), Bloc-notes (Mousepad), Calculatrice (Galculator), Calendrier (Orage), Platinium (Firefox ESR), Terminal, Gestionnaire de tâches, GOS Apps et GOS Update.
 
 ### GOS Apps et format .gos
 
@@ -113,7 +113,7 @@ La session lancée depuis l'ISO reste une session Live. Elle ne constitue pas en
 
 ### Applications Windows (.exe)
 
-GOS fournit Wine pour permettre de lancer certains programmes Windows. Après téléchargement dans Platinum, l'utilisateur peut ouvrir le dossier Téléchargements puis double-cliquer sur un fichier .exe : le type de fichier est associé à « Ouvrir avec Wine (GOS) ». GOS demande une confirmation avant chaque lancement. Wine n'est pas une machine virtuelle et la compatibilité n'est pas garantie ; certains logiciels, pilotes, jeux ou installateurs peuvent ne pas fonctionner. Les exécutables téléchargés depuis Internet doivent être considérés comme potentiellement dangereux : ne lance que des fichiers provenant d'une source fiable. Cette fonction est indépendante de GOS Apps et du format natif .gos.
+GOS fournit Wine pour permettre de lancer certains programmes Windows. Après téléchargement dans Platinium, l'utilisateur peut ouvrir le dossier Téléchargements puis double-cliquer sur un fichier .exe : le type de fichier est associé à « Ouvrir avec Wine (GOS) ». GOS demande une confirmation avant chaque lancement. Wine n'est pas une machine virtuelle et la compatibilité n'est pas garantie ; certains logiciels, pilotes, jeux ou installateurs peuvent ne pas fonctionner. Les exécutables téléchargés depuis Internet doivent être considérés comme potentiellement dangereux : ne lance que des fichiers provenant d'une source fiable. Cette fonction est indépendante de GOS Apps et du format natif .gos.
 
 
 ## Stockage persistant sur clé USB
