@@ -21,7 +21,7 @@ APPS = [
     ("Bloc-notes", "📝", ["mousepad"]),
     ("Calculatrice", "🧮", ["galculator"]),
     ("Calendrier", "📅", ["orage"]),
-    ("Platinium", "🌐", ["firefox-esr"]),
+    ("Platinum", "🌐", ["platinum"]),
     ("GOS Apps", "🛍️", ["gos-app-center"]),
     ("Terminal", "⌨️", ["xfce4-terminal"]),
     ("Gestionnaire de tâches", "📊", ["xfce4-taskmanager"]),
