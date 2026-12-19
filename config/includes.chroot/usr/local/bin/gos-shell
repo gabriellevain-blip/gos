@@ -80,7 +80,10 @@ class GOSDesktop:
         self.desktop.set_title("Bureau GOS")
         self.desktop.set_decorated(False)
         self.desktop.set_app_paintable(True)
-        self.desktop.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        # NORMAL keeps the GTK launchers interactive under XFCE window managers.
+        # Keep the desktop window behind application windows, like a wallpaper layer.
+        self.desktop.set_type_hint(Gdk.WindowTypeHint.NORMAL)
+        self.desktop.set_keep_below(True)
         self.desktop.set_skip_taskbar_hint(True)
         self.desktop.set_skip_pager_hint(True)
         self.desktop.get_style_context().add_class("gos-desktop")
