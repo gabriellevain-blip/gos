@@ -140,6 +140,9 @@ case "${1:-help}" in
   update)
     update_system "${2:-help}"
     ;;
+  channel-update)
+    exec /usr/local/bin/gos-channel-update "${2:-check}"
+    ;;
   app)
     shift
     exec /usr/local/bin/gos-app "$@"
@@ -148,7 +151,10 @@ case "${1:-help}" in
     echo "GOS — commandes"
     echo "  gos status          Informations sur GOS"
     echo "  gos update check    Rechercher les mises à jour système"
-    echo "  gos update install  Installer les mises à jour (avec confirmation)"\n    echo "  gos user list       Afficher les comptes locaux"\n    echo "  gos user add NOM    Créer un compte utilisateur"\n    echo "  gos user delete NOM Supprimer un compte (avec confirmation)"
+    echo "  gos update install  Mettre à jour les paquets système (avec confirmation)"
+    echo "  gos channel-update check   Rechercher les mises à jour GOS"
+    echo "  gos channel-update install Installer les composants GOS"
+    echo "  gos user list       Afficher les comptes locaux"\n    echo "  gos user add NOM    Créer un compte utilisateur"\n    echo "  gos user delete NOM Supprimer un compte (avec confirmation)"
     echo "  gos app list        Afficher les applications GOS installées"
     echo "  gos app inspect     Vérifier un paquet .gos"
     echo "  gos app install     Installer les fichiers d'un paquet .gos"
