@@ -48,7 +48,8 @@ update_system() {
       read -r -p "Continuer ? [o/N] " answer
       if [[ "$answer" =~ ^[oOyY]$ ]]; then
         run_as_root apt-get upgrade
-        echo "Mise à jour des paquets terminée."\n        echo "Cette commande ne met pas à niveau la version majeure de GOS ni les fichiers spécifiques du projet."
+        echo "Mise à jour des paquets terminée."
+        echo "Cette commande ne met pas à niveau la version majeure de GOS ni les fichiers spécifiques du projet."
         echo "Un redémarrage peut être nécessaire pour certains composants."
       else
         echo "Mise à jour annulée. Aucun paquet n'a été installé."
