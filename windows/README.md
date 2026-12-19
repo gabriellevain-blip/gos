@@ -1,40 +1,30 @@
-# GOS — préparation du démarrage depuis Windows
+# GOS — installation et double démarrage
 
-Le projet contient maintenant les premiers composants d'un démarrage de GOS sans clé USB :
-- un chargeur UEFI GRUB autonome, intégré à la future ISO sous **EFI/GOS/GOSBOOT.EFI** ;
-- une configuration qui recherche **C:\GOS-V1-amd64.iso** sur un volume NTFS et démarre la session Live ;
-- un script de vérification Windows en lecture seule ;
-- un script d'installation de l'entrée de démarrage Windows, encore expérimental ;
-- un script de retour arrière qui retire uniquement l'entrée GOS vérifiée.
+## Installateur intégré à GOS
 
-## État actuel — expérimental, non validé
+Depuis la session Live, le raccourci **Installer GOS** ouvre l'assistant GOS puis lance Calamares, fourni par les paquets Debian de GOS.
 
-Le chargeur est généré pendant la compilation de l'ISO. Il n'est pas signé pour Secure Boot.
-Le script d'installation refuse donc de continuer si Secure Boot est activé ou si son état ne peut pas être vérifié. **Ne désactive pas Secure Boot pour essayer cette version.**
+L'assistant affiche un avertissement avant d'ouvrir l'outil de partitionnement. Le choix de partitionnement n'est pas préselectionné : l'utilisateur doit choisir explicitement une méthode. Pour conserver Windows, il faut sélectionner **Installer à côté** lorsqu'il est proposé, puis vérifier le résumé des partitions avant de confirmer.
 
-La méthode doit encore être validée en machine virtuelle avec plusieurs configurations UEFI/NTFS, puis sur du matériel de test. L'ISO doit être reconstruite après cette modification. Le fichier ISO actuellement téléchargé ne contient pas forcément ce chargeur.
+Le fichier `config/includes.chroot/etc/calamares/modules/partition.conf` définit le système de fichiers ext4 et évite de préselectionner une opération sur le disque. Cela ne remplace pas une validation réelle du scénario Windows : sauvegarde les données importantes avant toute installation.
 
-## Vérification sans modification
+## État du parcours Windows sans clé USB
 
-GOS-Check.ps1 affiche le mode firmware, Secure Boot, BitLocker, l'espace libre, les disques et l'état de Windows Boot Manager. Il ne modifie aucun paramètre.
+Le dépôt contient aussi un chargeur UEFI expérimental et des scripts PowerShell pour ajouter ou retirer une entrée GOS dans Windows Boot Manager.
 
-Commande PowerShell :
-powershell -NoProfile -ExecutionPolicy Bypass -File .\GOS-Check.ps1
+- `GOS-Check.ps1` : vérification Windows en lecture seule.
+- `Install-GOS-Boot.ps1` : ajout expérimental d'une entrée de démarrage depuis une ISO locale.
+- `GOS-Control.ps1` : commandes `on`, `off` et `status` pour afficher ou masquer l'entrée GOS.
+- `Remove-GOS-Boot.ps1` : retrait de l'entrée expérimentale.
 
-## Script d'installation — ne pas exécuter pour le moment
+Ce parcours Windows n'est pas encore validé sur du matériel réel. Le chargeur n'est pas signé pour Secure Boot ; ne désactive pas Secure Boot pour essayer cette version. N'exécute pas les scripts de démarrage sur le PC principal.
 
-Install-GOS-Boot.ps1 est une première ébauche de l'intégration au menu Windows Boot Manager. S'il est exécuté avec les droits administrateur sur une configuration compatible, il :
-- copie l'ISO vers C:\GOS-V1-amd64.iso ;
-- copie le chargeur dans la partition EFI ;
-- exporte une sauvegarde du magasin BCD ;
-- ajoute une entrée « GOS » au menu Windows Boot Manager.
+## Tests obligatoires avant installation réelle
 
-Il ne réduit, ne crée et ne formate aucune partition. Il modifie toutefois la partition EFI et le magasin de démarrage Windows. **Ne l'exécute pas : la procédure n'a pas encore été validée et ne doit pas être utilisée sur le PC principal.**
+1. Vérifier le démarrage UEFI dans VirtualBox.
+2. Tester Calamares sur un disque virtuel contenant une installation Windows de test.
+3. Vérifier que le choix « Installer à côté » conserve Windows et ses partitions de récupération.
+4. Redémarrer plusieurs fois sur Windows et GOS.
+5. Répéter uniquement ensuite sur le Lenovo de test, après sauvegarde de ses données.
 
-Remove-GOS-Boot.ps1 sert au retour arrière : il vérifie que l'entrée BCD pointe bien vers le chargeur GOS, demande une confirmation et retire cette entrée ainsi que le fichier GOSBOOT.EFI. Il conserve l'ISO et les partitions Windows.
-
-La session Live GOS ne constitue pas encore une installation permanente. L'installateur Calamares et le scénario « installer à côté de Windows » restent à configurer et à tester. Ce travail est distinct du démarrage de l'ISO.
-
-## Objectif final
-
-L'objectif est de proposer un programme GOS Setup pour Windows, sans demander à l'utilisateur d'installer Grub2Win ou de laisser une clé USB branchée. Il devra effectuer des contrôles préalables, sauvegarder le démarrage Windows, ajouter proprement GOS au menu, offrir un retour arrière et ne jamais modifier les partitions sans consentement explicite.
+La session Live n'est pas une installation permanente. Le scénario d'installation doit être validé avant de le considérer prêt pour les utilisateurs.
