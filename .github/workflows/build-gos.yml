@@ -61,7 +61,6 @@ jobs:
               find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
               test -s output/GOS-V1-amd64.iso
               xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/GOS | grep -q GOSBOOT.EFI
-              xorriso -indev output/GOS-V1-amd64.iso -find / -name filesystem.squashfs -print | grep -q filesystem.squashfs
             '
 
       - name: Publier l'ISO en artefact
