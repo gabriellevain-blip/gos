@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""GOS Update channel client. Downloads only the published GOS component bundle."""
+import hashlib
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+
+API = "https://api.github.com/repos/gabriellevain-blip/gos/releases/latest"
+ALLOWED = ("usr/local/bin/gos", "usr/local/bin/gos-", "usr/share/applications/gos-")
+ROOT = pathlib.Path("/")
+TIMEOUT = 30
+
+def request(url):
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "GOS-Update/1.0",
+    })
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as response:
+        return response.read()
+
+def latest_release():
+    data = json.loads(request(API))
+    assets = {a["name"]: a["browser_download_url"] for a in data.get("assets", [])}
+    if "gos-system-update.tar.gz" not in assets or "gos-system-update.sha256" not in assets:
+        raise RuntimeError("La dernière publication ne contient pas le paquet GOS attendu.")
+    return data.get("tag_name", "version inconnue"), assets
+
+def download(url, target):
+    target.write_bytes(request(url))
+
+def safe_member(name):
+    p = pathlib.PurePosixPath(name)
+    if p.is_absolute() or ".." in p.parts:
+        return False
+    s = str(p)
+    return s.startswith("usr/local/bin/gos") or s.startswith("usr/share/applications/gos-") or s == "usr/share/gos/version"
+
+def check():
+    tag, assets = latest_release()
+    print("Version GOS disponible :", tag)
+    print("Canal officiel :", API)
+    return tag
+
+def install():
+    if os.geteuid() != 0:
+        raise RuntimeError("L'installation des mises à jour GOS nécessite les droits administrateur.")
+    if pathlib.Path("/run/live/medium").exists() or pathlib.Path("/run/live/overlay").exists() or pathlib.Path("/lib/live/mount/medium").exists():
+        raise RuntimeError("Une session Live démarrée depuis l'ISO ne peut pas recevoir de mise à jour persistante.")
+    tag, assets = latest_release()
+    with tempfile.TemporaryDirectory(prefix="gos-update-") as tmp:
+        tmp = pathlib.Path(tmp)
+        archive = tmp / "gos-system-update.tar.gz"
+        checksum = tmp / "gos-system-update.sha256"
+        download(assets["gos-system-update.tar.gz"], archive)
+        download(assets["gos-system-update.sha256"], checksum)
+        expected = checksum.read_text(encoding="utf-8").split()[0].lower()
+        actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+        if actual != expected:
+            raise RuntimeError("Échec de vérification SHA-256 : paquet refusé.")
+        staging = tmp / "staging"
+        staging.mkdir()
+        with tarfile.open(archive, "r:gz") as tf:
+            members = tf.getmembers()
+            for m in members:
+                if not safe_member(m.name) or not (m.isfile() or m.isdir()):
+                    raise RuntimeError("Archive refusée : chemin ou type de fichier non autorisé : " + m.name)
+            tf.extractall(staging, members=members, filter="data")
+        backup = tmp / "backup"
+        changed = []
+        for source in staging.rglob("*"):
+            if not source.is_file():
+                continue
+            rel = source.relative_to(staging)
+            target = ROOT / rel
+            if not safe_member(rel.as_posix()):
+                raise RuntimeError("Chemin de destination non autorisé : " + str(rel))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                saved = backup / rel
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, saved)
+            shutil.copy2(source, target)
+            if rel.parts[:3] == ("usr", "local", "bin"):
+                target.chmod(target.stat().st_mode | 0o755)
+            changed.append((target, rel))
+        print("Mise à jour GOS installée :", tag)
+        print("Fichiers mis à jour :", len(changed))
+        print("Redémarre GOS si une application mise à jour était ouverte.")
+        print("SHA-256 vérifié. Les paquets système (noyau/pilotes) restent gérés séparément par APT.")
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if action == "check":
+        check()
+    elif action == "install":
+        install()
+    else:
+        raise RuntimeError("Utilisation : gos-channel-update check|install")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print("GOS Update :", exc, file=sys.stderr)
+        sys.exit(1)
