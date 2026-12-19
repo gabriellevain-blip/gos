@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GOS PolicyKit Authentication Agent
+Comment=Authentication dialogs for system installation
+Exec=lxpolkit
+Terminal=false
+OnlyShowIn=XFCE;
+NoDisplay=true
