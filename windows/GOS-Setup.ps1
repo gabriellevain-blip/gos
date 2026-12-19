@@ -29,6 +29,8 @@ function Test-Compatibility {
     $system = Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(':') -ErrorAction Stop
     $disk = Get-Disk -Number $system.DiskNumber -ErrorAction Stop
     if ($disk.PartitionStyle -ne 'GPT') { throw 'Le disque Windows n’est pas en GPT. Aucun changement effectué.' }
+    $systemVolume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction Stop
+    if ([int64]$systemVolume.FreeSpace -lt 4GB) { throw 'Il faut au moins 4 Go libres sur le disque Windows pour télécharger et préparer GOS. Aucun changement effectué.' }
     try {
         $bl = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop
         if ($bl.ProtectionStatus -eq 'On') { throw 'BitLocker protège le disque Windows. Sauvegarde la clé de récupération et suspends BitLocker avant de relancer GOS Setup.' }
