@@ -1,4 +1,0 @@
-#!/bin/sh
-# Platinium — navigateur Internet de GOS.
-# Première version fonctionnelle basée sur Firefox ESR.
-exec firefox-esr "$@"
