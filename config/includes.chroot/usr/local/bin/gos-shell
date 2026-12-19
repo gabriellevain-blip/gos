@@ -46,6 +46,8 @@ window.gos-desktop { background-color: #101827; background-image: url('file:///u
 .gos-start row { background: transparent; border-radius: 9px; }
 .gos-start row:hover { background: #4388ed; }
 .gos-start button { background: #1b2a40; color: #f4f6fb; border: 1px solid #ffffff25; border-radius: 9px; padding: 8px; }
+.gos-start button.app-entry { background: transparent; border-color: transparent; border-radius: 9px; padding: 2px; }
+.gos-start button.app-entry:hover { background: #4388ed; }
 .gos-start button:hover { background: #4388ed; }
 .gos-panel button { color: #f4f6fb; background: #ffffff12; border: 1px solid #ffffff20; border-radius: 9px; padding: 7px 12px; }
 .gos-panel button:hover { background: #ffffff28; }
@@ -90,7 +92,7 @@ class GOSDesktop:
         root.set_halign(Gtk.Align.START)
         root.set_valign(Gtk.Align.START)
         title = Gtk.Label()
-        title.set_markup('<span size="30000" weight="bold" foreground="#ffffff">GOS</span>')
+        title.set_markup('<span size="30000" weight="bold" foreground="#ffffff">GOS — Votre espace numérique</span>')
         title.set_halign(Gtk.Align.START)
         subtitle = Gtk.Label(label="Votre système. Votre espace.")
         subtitle.get_style_context().add_class("gos-subtitle")
@@ -250,6 +252,9 @@ class GOSDesktop:
         for name, emoji, command in APPS:
             row = Gtk.ListBoxRow()
             row.app_name = name.lower()
+            app_button = Gtk.Button()
+            app_button.set_relief(Gtk.ReliefStyle.NONE)
+            app_button.get_style_context().add_class("app-entry")
             line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             line.set_border_width(8)
             symbol = Gtk.Label(label=emoji)
@@ -258,8 +263,9 @@ class GOSDesktop:
             label.set_halign(Gtk.Align.START)
             line.pack_start(symbol, False, False, 0)
             line.pack_start(label, True, True, 0)
-            row.add(line)
-            row.connect("activate", lambda _r, cmd=command: (launch(cmd), window.destroy()))
+            app_button.add(line)
+            app_button.connect("clicked", lambda _b, cmd=command: (launch(cmd), window.destroy()))
+            row.add(app_button)
             listing.add(row)
         search.connect("search-changed", self.filter_start_apps, listing)
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
