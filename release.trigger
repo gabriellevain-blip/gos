@@ -46,3 +46,5 @@ GOS desktop input responsiveness fix: remove recursive configure-event repositio
 GOS installer: launch Calamares from the GOS desktop with explicit partition-choice warning and no preselected disk operation.
 
 GOS Setup Windows bootstrapper: build EXE, download and verify split ISO assets, UEFI compatibility checks, safe Windows boot entry and rollback UI.
+
+Final GOS Setup build: include the Windows bootstrapper, Calamares GOS branding, safe partition choice, Windows boot detection, and PolicyKit authentication agent.
