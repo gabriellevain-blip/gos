@@ -1,0 +1,18 @@
+#!/bin/sh
+# Lance le bureau GOS à la place du bureau XFCE standard.
+LOG_DIR="${HOME}/.cache"
+mkdir -p "$LOG_DIR"
+LOG_FILE="$LOG_DIR/gos-shell-startup.log"
+{
+  echo "===== Démarrage GOS : $(date -Is) ====="
+  sleep 3
+  # XFCE's desktop and panel would otherwise cover the GOS desktop.
+  if command -v xfce4-panel >/dev/null 2>&1; then
+    xfce4-panel --quit >/dev/null 2>&1 || true
+  fi
+  if command -v xfdesktop >/dev/null 2>&1; then
+    xfdesktop --quit >/dev/null 2>&1 || true
+  fi
+  sleep 1
+  exec /usr/local/bin/gos-shell
+} >>"$LOG_FILE" 2>&1
