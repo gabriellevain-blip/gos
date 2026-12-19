@@ -26,3 +26,5 @@ GOS Platinum browser integration: renamed browser launcher, added dedicated Plat
 GOS Platinium browser branding correction: consistent Platinium launcher, desktop shortcut and documentation.
 
 GOS Platinium launcher path finalized: build from the complete corrected browser integration.
+
+GOS Platinium build fix: generate executable browser launcher in chroot hook before ISO assembly.
