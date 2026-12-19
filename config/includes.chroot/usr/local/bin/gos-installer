@@ -70,13 +70,13 @@ def main():
     Gtk.main()
 
 def launch_installer(window):
-    command = shutil.which("install-debian")
+    command = shutil.which("calamares-install-debian")
     if not command:
         dialog = Gtk.MessageDialog(
             transient_for=window, flags=0, message_type=Gtk.MessageType.ERROR,
             buttons=Gtk.ButtonsType.OK, text="Installateur indisponible")
         dialog.format_secondary_text(
-            "Le paquet calamares-settings-debian n'a pas fourni la commande install-debian.")
+            "Le paquet calamares-settings-debian n'a pas fourni la commande calamares-install-debian.")
         dialog.run()
         dialog.destroy()
         return
