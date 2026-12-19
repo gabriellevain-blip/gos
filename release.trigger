@@ -11,3 +11,5 @@ Experimental GOS UEFI no-USB bootloader bundled in ISO; Windows boot setup scrip
 GOS UEFI ISO bootloader and guarded Windows install/rollback scripts updated; rebuild with corrected ISO verification.
 
 GOS Beta 1.0 branding pass: GOS hostname, OS release identity, live session username and Debian installer shortcut cleanup.
+
+GOS Update beta: refreshed graphical updater, clarified Live-session limitations, safer APT package updates without automatic removals. Package updates only; no GOS release channel yet.
