@@ -29,8 +29,8 @@ EOF
 # the default desktop. Never remove GOS's own diagnostic installer.
 for dir in /usr/share/applications /usr/local/share/applications /etc/skel/Desktop; do
   [ -d "$dir" ] || continue
-  find "$dir" -maxdepth 1 -type f -name '*.desktop' -print0 |
-  while IFS= read -r -d '' entry; do
+  for entry in "$dir"/*.desktop; do
+    [ -f "$entry" ] || continue
     if grep -Eiq '^(Name|GenericName)=.*Install Debian|^Exec=.*(debian-installer|live-installer)' "$entry"; then
       rm -f "$entry"
     fi
