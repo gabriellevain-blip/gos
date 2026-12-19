@@ -39,7 +39,9 @@ def safe_member(name):
     if p.is_absolute() or ".." in p.parts:
         return False
     s = str(p)
-    return s.startswith("usr/local/bin/gos") or s.startswith("usr/share/applications/gos-") or s == "usr/share/gos/version"
+    if s in ("usr", "usr/local", "usr/local/bin", "usr/share", "usr/share/applications", "usr/share/gos"):
+        return True
+    return s == "usr/local/bin/gos" or s.startswith("usr/local/bin/gos-") or s.startswith("usr/share/applications/gos-") or s == "usr/share/gos/version"
 
 def check():
     tag, assets = latest_release()
