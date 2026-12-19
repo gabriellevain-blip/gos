@@ -13,3 +13,5 @@ GOS UEFI ISO bootloader and guarded Windows install/rollback scripts updated; re
 GOS Beta 1.0 branding pass: GOS hostname, OS release identity, live session username and Debian installer shortcut cleanup.
 
 GOS Update beta: refreshed graphical updater, clarified Live-session limitations, safer APT package updates without automatic removals. Package updates only; no GOS release channel yet.
+
+GOS Update channel: GitHub release feed for GOS component bundles; GUI separates GOS updates from Debian package updates.
