@@ -1,4 +1,4 @@
-name: Construire GOS ISO
+name: Construire GOS ISO et GOS Setup
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - "release.trigger"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -43,6 +43,7 @@ jobs:
               test -s config/includes.binary/EFI/GOS/GOSBOOT.EFI
 
               chmod +x config/includes.chroot/usr/local/bin/gos
+              chmod +x config/includes.chroot/usr/local/bin/gos-installer
               find config/hooks/normal -type f -name "*.hook.chroot" -exec chmod +x {} +
 
               lb config \
@@ -60,6 +61,7 @@ jobs:
               find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
               test -s output/GOS-V1-amd64.iso
               xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/GOS | grep -q GOSBOOT.EFI
+              xorriso -indev output/GOS-V1-amd64.iso -find / -name filesystem.squashfs -print | grep -q filesystem.squashfs
             '
 
       - name: Publier l'ISO en artefact
@@ -69,3 +71,68 @@ jobs:
           path: output/GOS-V1-amd64.iso
           if-no-files-found: error
           retention-days: 14
+
+  build-windows-setup:
+    runs-on: windows-2022
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+
+      - name: Compiler GOS Setup en EXE
+        shell: pwsh
+        run: |
+          Install-Module ps2exe -Scope CurrentUser -Force -AllowClobber
+          New-Item -ItemType Directory -Force -Path output | Out-Null
+          Invoke-PS2EXE -inputFile .\windows\GOS-Setup.ps1 -outputFile .\output\GOS-Setup.exe -noConsole -title "GOS Setup" -product "GOS" -version "1.0.0.0"
+
+      - name: Publier GOS Setup en artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOS-SETUP
+          path: output/GOS-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-installer:
+    needs: [build, build-windows-setup]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Télécharger les artefacts
+        uses: actions/download-artifact@v4
+        with:
+          name: GOS-ISO
+          path: input/iso
+
+      - name: Télécharger GOS Setup
+        uses: actions/download-artifact@v4
+        with:
+          name: GOS-SETUP
+          path: input/setup
+
+      - name: Préparer les fichiers de publication
+        run: |
+          mkdir -p release-assets
+          split -b 1500m input/iso/GOS-V1-amd64.iso release-assets/GOS-V1-amd64.iso.part-
+          sha256sum input/iso/GOS-V1-amd64.iso > release-assets/GOS-V1-amd64.iso.sha256
+          cp input/setup/GOS-Setup.exe release-assets/GOS-Setup.exe
+          ls -lh release-assets
+          test -s release-assets/GOS-V1-amd64.iso.part-aa
+          test -s release-assets/GOS-V1-amd64.iso.part-ab
+          test -s release-assets/GOS-Setup.exe
+
+      - name: Publier la version de test GOS Setup
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gos-installer-test
+          name: GOS Setup — version de test
+          target_commitish: main
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: release-assets/*
+          body: |
+            Version de test de GOS Setup pour le Lenovo de test.
+            Le programme prépare le démarrage UEFI de GOS sans redimensionner ni formater les partitions Windows.
+            L'installation permanente se termine ensuite depuis la session Live avec l'assistant GOS.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
