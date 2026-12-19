@@ -22,3 +22,5 @@ GOS Update privilege handling finalized for installed systems.
 GOS visual refresh: greeter GTK sombre, thème applications et menu Démarrer avec recherche.
 
 GOS Platinum browser integration: renamed browser launcher, added dedicated Platinum command using Firefox ESR for full URL navigation.
+
+GOS Platinium browser branding correction: consistent Platinium launcher, desktop shortcut and documentation.
