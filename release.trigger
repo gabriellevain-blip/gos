@@ -17,3 +17,5 @@ GOS Update beta: refreshed graphical updater, clarified Live-session limitations
 GOS Update channel: GitHub release feed for GOS component bundles; GUI separates GOS updates from Debian package updates.
 
 GOS Update channel client and graphical updater integration finalized for beta testing.
+
+GOS Update privilege handling finalized for installed systems.
