@@ -40,9 +40,26 @@ function Test-Compatibility {
 function Download-Asset([string]$Name, [string]$Destination, $StatusLabel, $ProgressBar) {
     $url = "https://github.com/$OwnerRepo/releases/download/$ReleaseTag/$Name"
     $StatusLabel.Text = "Téléchargement : $Name"
-    $ProgressBar.Style = 'Marquee'
+    $ProgressBar.Style = 'Continuous'
+    $ProgressBar.Value = 0
     [System.Windows.Forms.Application]::DoEvents()
-    Invoke-WebRequest -Uri $url -OutFile $Destination -UseBasicParsing
+    $client = New-Object System.Net.WebClient
+    $client.Headers.Add('User-Agent', 'GOS-Setup')
+    $client.add_DownloadProgressChanged({
+        param($sender, $event)
+        $ProgressBar.Value = [Math]::Max(0, [Math]::Min(100, $event.ProgressPercentage))
+        [System.Windows.Forms.Application]::DoEvents()
+    })
+    try {
+        $task = $client.DownloadFileTaskAsync([Uri]$url, $Destination)
+        while (-not $task.IsCompleted) {
+            [System.Windows.Forms.Application]::DoEvents()
+            Start-Sleep -Milliseconds 100
+        }
+        $task.GetAwaiter().GetResult()
+    } finally {
+        $client.Dispose()
+    }
 }
 function Install-GosBoot($ProgressBar, $StatusLabel) {
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
