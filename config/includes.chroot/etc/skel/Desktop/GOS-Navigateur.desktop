@@ -1,9 +1,9 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Platinum
+Name=Platinium
 Comment=Navigateur Internet GOS
-Exec=platinum
+Exec=platinium
 Icon=web-browser
 Terminal=false
 Categories=Network;WebBrowser;
