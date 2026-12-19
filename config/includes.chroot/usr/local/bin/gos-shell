@@ -169,8 +169,8 @@ class GOSDesktop:
         self.desktop.show_all()
         self.panel.show_all()
         self.position_windows()
-        self.desktop.connect("configure-event", self.on_configure)
-        self.panel.connect("configure-event", self.on_configure)
+        # Do not reposition windows from configure-event: move()/resize() emit
+        # configure-event themselves and would create an endless GTK event loop.
 
     def position_windows(self):
         screen = Gdk.Screen.get_default()
@@ -179,10 +179,6 @@ class GOSDesktop:
         self.desktop.resize(width, height)
         self.panel.move(0, height - 52)
         self.panel.resize(width, 52)
-
-    def on_configure(self, *_args):
-        GLib.idle_add(self.position_windows)
-        return False
 
     def update_clock(self):
         self.clock.set_text(datetime.now(ZoneInfo("Europe/Paris")).strftime("%H:%M  ·  %d/%m/%Y"))
