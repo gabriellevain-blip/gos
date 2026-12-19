@@ -28,3 +28,5 @@ GOS Platinium browser branding correction: consistent Platinium launcher, deskto
 GOS Platinium launcher path finalized: build from the complete corrected browser integration.
 
 GOS Platinium build fix: generate executable browser launcher in chroot hook before ISO assembly.
+
+GOS visual correction: radial navy wallpaper, desktop heading and clickable Start menu entries.
