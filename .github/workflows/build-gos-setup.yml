@@ -31,6 +31,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Vérifier que la version ISO existe déjà
+        shell: pwsh
+        run: |
+          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/gos-installer-test"
+          try { Invoke-RestMethod -Uri $uri -Headers @{ "User-Agent" = "GOS-Setup" } | Out-Null }
+          catch { throw "La version ISO de GOS n'est pas encore publiée. La publication de GOS Setup est annulée." }
+
       - name: Mettre à jour GOS Setup sur la version de test
         uses: softprops/action-gh-release@v2
         with:
