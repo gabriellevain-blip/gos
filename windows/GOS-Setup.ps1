@@ -285,13 +285,13 @@ function Get-GosBootEntryGuid {
 
     # Ne pas decouper la sortie selon les lignes vides : leur format varie
     # selon la langue et la version de Windows. Verifier chaque identifiant.
-    $identifiers = [regex]::Matches(($allEntries -join [Environment]::NewLine), '(?i)\\{[0-9a-f-]{36}\\}') |
+    $identifiers = [regex]::Matches(($allEntries -join [Environment]::NewLine), '(?i)\{[0-9a-f-]{36}\}') |
         ForEach-Object { $_.Value } | Select-Object -Unique
 
     foreach ($candidate in $identifiers) {
         $entry = & bcdedit.exe /enum $candidate /v 2>&1
         if ($LASTEXITCODE -eq 0 -and
-            (($entry -join [Environment]::NewLine) -match '(?im)^\\s*description\\s+GOS\\s*$')) {
+            (($entry -join [Environment]::NewLine) -match '(?im)^\s*description\s+GOS\s*$')) {
             return $candidate
         }
     }
@@ -348,7 +348,7 @@ function Remove-GosBoot {
         # Verifier a nouveau l'entree juste avant de la retirer.
         $entry = & bcdedit.exe /enum $guid /v 2>&1
         if ($LASTEXITCODE -ne 0 -or
-            (($entry -join [Environment]::NewLine) -notmatch '(?im)^\\s*description\\s+GOS\\s*$')) {
+            (($entry -join [Environment]::NewLine) -notmatch '(?im)^\s*description\s+GOS\s*$')) {
             throw 'L-entree GOS a change. Aucune suppression effectuee.'
         }
 
