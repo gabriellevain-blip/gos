@@ -152,6 +152,8 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
     $espMounted = $false
     $createdGuid = $null
     $bootFileCopied = $false
+    $assignedByGos = $false
+    $efiPartition = $null
 
     try {
         $volume = $image | Get-Volume
@@ -167,15 +169,14 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
         }
 
         # Identifier la partition EFI du disque qui contient Windows.
-        $windowsPartition = Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(':') -ErrorAction Stop
+        $systemDriveLetter = $env:SystemDrive.TrimEnd(':')
+        $windowsPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
         $efiPartitions = @(Get-Partition -DiskNumber $windowsPartition.DiskNumber -ErrorAction Stop |
             Where-Object { $_.GptType -eq '{C12A7328-F81F-11D2-BA4B-00A0C93EC93B}' })
         if ($efiPartitions.Count -ne 1) {
             throw "Impossible d'identifier une partition EFI unique sur le disque Windows. Aucun changement effectue."
         }
         $efiPartition = $efiPartitions[0]
-        $assignedByGos = $false
-
         if ($efiPartition.DriveLetter) {
             $script:EspLetter = ([string]$efiPartition.DriveLetter) + ':'
         } else {
