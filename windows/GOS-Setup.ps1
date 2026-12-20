@@ -1,6 +1,6 @@
-# GOS Setup — programme de préparation Windows de test.
-# Télécharge et vérifie l’ISO GOS, puis ajoute une entrée UEFI temporaire.
-# Cette étape ne partitionne, ne réduit et ne formate jamais le disque Windows.
+# GOS Setup - programme de preparation Windows de test.
+# Telecharge et verifie l-ISO GOS, puis ajoute une entree UEFI temporaire.
+# Cette etape ne partitionne, ne reduit et ne formate jamais le disque Windows.
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
@@ -19,7 +19,7 @@ function Show-Error([string]$Message) {
 function Run-External([string]$File, [string[]]$Arguments) {
     $process = Start-Process -FilePath $File -ArgumentList $Arguments -Wait -PassThru -NoNewWindow
     if ($process.ExitCode -ne 0) {
-        throw "Échec de $File (code $($process.ExitCode))."
+        throw "Echec de $File (code $($process.ExitCode))."
     }
 }
 
@@ -32,57 +32,57 @@ function Test-Admin {
 function Test-Compatibility {
     $firmware = (Get-ComputerInfo -Property BiosFirmwareType).BiosFirmwareType
     if ("$firmware" -notmatch 'Uefi') {
-        throw 'Ce programme de test exige un démarrage UEFI. Aucun changement effectué.'
+        throw 'Ce programme de test exige un demarrage UEFI. Aucun changement effectue.'
     }
 
     try {
         $secureBoot = Confirm-SecureBootUEFI
     } catch {
-        throw 'Impossible de vérifier Secure Boot. Aucun changement effectué.'
+        throw 'Impossible de verifier Secure Boot. Aucun changement effectue.'
     }
     if ($secureBoot) {
-        throw 'Secure Boot est activé. Le chargeur GOS de test n’est pas signé. Aucun changement effectué.'
+        throw 'Secure Boot est active. Le chargeur GOS de test n-est pas signe. Aucun changement effectue.'
     }
 
     $systemDriveLetter = ($env:SystemDrive).TrimEnd(':')
     $systemPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
     $systemDisk = Get-Disk -Number $systemPartition.DiskNumber -ErrorAction Stop
     if ($systemDisk.PartitionStyle -ne 'GPT') {
-        throw 'Le disque Windows n’est pas en GPT. Aucun changement effectué.'
+        throw 'Le disque Windows n-est pas en GPT. Aucun changement effectue.'
     }
 
     $systemVolume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction Stop
     if ([int64]$systemVolume.FreeSpace -lt 6GB) {
-        throw 'Il faut au moins 6 Go libres sur le disque Windows. Aucun changement effectué.'
+        throw 'Il faut au moins 6 Go libres sur le disque Windows. Aucun changement effectue.'
     }
 
     if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
         try {
             $bitLocker = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop
             if ($bitLocker.ProtectionStatus -eq 'On') {
-                throw 'BitLocker protège le disque Windows. Aucun changement effectué.'
+                throw 'BitLocker protege le disque Windows. Aucun changement effectue.'
             }
         } catch {
-            if ($_.Exception.Message -like 'BitLocker protège*') { throw }
-            throw 'Impossible de vérifier BitLocker. Aucun changement effectué.'
+            if ($_.Exception.Message -like 'BitLocker protege*') { throw }
+            throw 'Impossible de verifier BitLocker. Aucun changement effectue.'
         }
     }
 
     $bootEntries = & bcdedit.exe /enum all /v 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw 'Impossible de lire le menu de démarrage Windows. Aucun changement effectué.'
+        throw 'Impossible de lire le menu de demarrage Windows. Aucun changement effectue.'
     }
     if (($bootEntries -join [Environment]::NewLine) -match '(?im)^description\s+GOS\s*$') {
-        throw 'Une entrée GOS existe déjà dans le menu. Utilise « Retirer l’entrée Live » avant de recommencer.'
+        throw 'Une entree GOS existe deja dans le menu. Utilise  Retirer l-entree Live  avant de recommencer.'
     }
     if (Get-PSDrive -Name Z -ErrorAction SilentlyContinue) {
-        throw 'La lettre Z: est déjà utilisée. Libère-la puis relance GOS Setup.'
+        throw 'La lettre Z: est deja utilisee. Libere-la puis relance GOS Setup.'
     }
 }
 
 function Download-Asset([string]$Name, [string]$Destination, $StatusLabel, $ProgressBar) {
     $url = "https://github.com/$OwnerRepo/releases/download/$ReleaseTag/$Name"
-    $StatusLabel.Text = "Téléchargement : $Name"
+    $StatusLabel.Text = "Telechargement : $Name"
     $ProgressBar.Style = 'Continuous'
     $ProgressBar.Value = 0
     [System.Windows.Forms.Application]::DoEvents()
@@ -117,7 +117,7 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
     Download-Asset 'GOS-V1-amd64.iso.part-ab' $partB $StatusLabel $ProgressBar
     Download-Asset 'GOS-V1-amd64.iso.sha256' $checksumPath $StatusLabel $ProgressBar
 
-    $StatusLabel.Text = 'Assemblage et vérification de GOS…'
+    $StatusLabel.Text = 'Assemblage et verification de GOS...'
     [System.Windows.Forms.Application]::DoEvents()
 
     $output = [IO.File]::Open($IsoPath, [IO.FileMode]::Create, [IO.FileAccess]::Write)
@@ -133,12 +133,12 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
     $expectedHash = ((Get-Content $checksumPath -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
     $actualHash = (Get-FileHash -LiteralPath $IsoPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualHash -ne $expectedHash) {
-        throw 'La vérification de l’ISO a échoué. Le fichier téléchargé est incomplet ou altéré.'
+        throw 'La verification de l-ISO a echoue. Le fichier telecharge est incomplet ou altere.'
     }
 
     Remove-Item -LiteralPath $partA, $partB, $checksumPath -Force -ErrorAction SilentlyContinue
 
-    $StatusLabel.Text = 'Préparation du démarrage Windows…'
+    $StatusLabel.Text = 'Preparation du demarrage Windows...'
     [System.Windows.Forms.Application]::DoEvents()
 
     $image = Mount-DiskImage -ImagePath $IsoPath -PassThru
@@ -149,7 +149,7 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
     try {
         $volume = $image | Get-Volume
         if (-not $volume.DriveLetter) {
-            throw 'Impossible de lire le contenu de l’ISO.'
+            throw 'Impossible de lire le contenu de l-ISO.'
         }
 
         $bootSource = "$($volume.DriveLetter):\EFI\GOS\GOSBOOT.EFI"
@@ -170,12 +170,12 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
 
         $createOutput = & bcdedit.exe /create /d 'GOS' /application BOOTAPP 2>&1
         if ($LASTEXITCODE -ne 0) {
-            throw "Windows n’a pas pu créer l’entrée GOS : $createOutput"
+            throw "Windows n-a pas pu creer l-entree GOS : $createOutput"
         }
 
         $guidMatch = [regex]::Match(($createOutput -join [Environment]::NewLine), '\{[0-9a-fA-F-]{36}\}')
         if (-not $guidMatch.Success) {
-            throw 'Identifiant de démarrage GOS introuvable.'
+            throw 'Identifiant de demarrage GOS introuvable.'
         }
         $createdGuid = $guidMatch.Value
 
@@ -190,15 +190,15 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
             throw
         }
 
-        $StatusLabel.Text = 'GOS est prêt. Redémarre le PC et choisis GOS.'
+        $StatusLabel.Text = 'GOS est pret. Redemarre le PC et choisis GOS.'
         $ProgressBar.Style = 'Continuous'
         $ProgressBar.Value = 100
 
         [System.Windows.Forms.MessageBox]::Show(
-            "GOS a été ajouté au menu de démarrage." + [Environment]::NewLine + [Environment]::NewLine +
-            "Au redémarrage, choisis GOS. Une fois sur le bureau GOS, clique sur « Installer GOS » pour lancer l’installation." + [Environment]::NewLine + [Environment]::NewLine +
-            "Aucune partition Windows n’a été redimensionnée ni formatée.",
-            'GOS Setup — prêt', 'OK', 'Information'
+            "GOS a ete ajoute au menu de demarrage." + [Environment]::NewLine + [Environment]::NewLine +
+            "Au redemarrage, choisis GOS. Une fois sur le bureau GOS, clique sur  Installer GOS  pour lancer l-installation." + [Environment]::NewLine + [Environment]::NewLine +
+            "Aucune partition Windows n-a ete redimensionnee ni formatee.",
+            'GOS Setup - pret', 'OK', 'Information'
         ) | Out-Null
     } finally {
         Dismount-DiskImage -ImagePath $IsoPath -ErrorAction SilentlyContinue
@@ -206,9 +206,9 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
             & mountvol.exe $EspLetter /D | Out-Null
         }
         if ($createdGuid) {
-            # L’entrée est conservée uniquement si toute sa configuration a réussi.
+            # L-entree est conservee uniquement si toute sa configuration a reussi.
         } elseif ($bootFileCopied -and $espMounted) {
-            # Le dossier EFI peut rester sans entrée ; il ne modifie pas les partitions.
+            # Le dossier EFI peut rester sans entree ; il ne modifie pas les partitions.
         }
     }
 }
@@ -216,7 +216,7 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
 function Remove-GosBoot {
     $allEntries = & bcdedit.exe /enum all /v 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw 'Impossible de lire le menu de démarrage Windows.'
+        throw 'Impossible de lire le menu de demarrage Windows.'
     }
 
     $blocks = ($allEntries -join [Environment]::NewLine) -split "(?m)^\s*\r?\n"
@@ -229,18 +229,18 @@ function Remove-GosBoot {
         }
     }
     if (-not $guid) {
-        throw 'Aucune entrée GOS trouvée.'
+        throw 'Aucune entree GOS trouvee.'
     }
 
     $answer = [System.Windows.Forms.MessageBox]::Show(
-        'Retirer uniquement l’entrée GOS du menu de démarrage ? Les fichiers Windows et les partitions ne seront pas touchés.',
-        'Retirer le démarrage Live', 'YesNo', 'Warning'
+        'Retirer uniquement l-entree GOS du menu de demarrage ? Les fichiers Windows et les partitions ne seront pas touches.',
+        'Retirer le demarrage Live', 'YesNo', 'Warning'
     )
     if ($answer -ne 'Yes') { return }
 
     Run-External 'bcdedit.exe' @('/displayorder', $guid, '/remove')
     Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
-    [System.Windows.Forms.MessageBox]::Show('L’entrée de démarrage Live a été retirée.', 'GOS Setup') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show('L-entree de demarrage Live a ete retiree.', 'GOS Setup') | Out-Null
 }
 
 if (-not (Test-Admin)) {
@@ -258,20 +258,20 @@ $form.ForeColor = [Drawing.Color]::White
 $form.Font = New-Object Drawing.Font('Segoe UI', 10)
 
 $title = New-Object Windows.Forms.Label
-$title.Text = 'Installer GOS à côté de Windows'
+$title.Text = 'Installer GOS a cote de Windows'
 $title.Font = New-Object Drawing.Font('Segoe UI', 19, [Drawing.FontStyle]::Bold)
 $title.Location = New-Object Drawing.Point(28, 22)
 $title.Size = New-Object Drawing.Size(550, 42)
 $form.Controls.Add($title)
 
 $description = New-Object Windows.Forms.Label
-$description.Text = 'GOS Setup vérifie le PC, télécharge GOS et ajoute son démarrage au menu Windows. Cette étape ne modifie aucune partition.'
+$description.Text = 'GOS Setup verifie le PC, telecharge GOS et ajoute son demarrage au menu Windows. Cette etape ne modifie aucune partition.'
 $description.Location = New-Object Drawing.Point(30, 82)
 $description.Size = New-Object Drawing.Size(540, 70)
 $form.Controls.Add($description)
 
 $warning = New-Object Windows.Forms.Label
-$warning.Text = 'Version de test : UEFI requis. Si Secure Boot est activé, le programme s’arrête : ne le désactive pas pour ce test. BitLocker ne doit pas protéger le disque système. Ne lance ce test que sur le Lenovo de test.'
+$warning.Text = 'Version de test : UEFI requis. Si Secure Boot est active, le programme s-arrete : ne le desactive pas pour ce test. BitLocker ne doit pas proteger le disque systeme. Ne lance ce test que sur le Lenovo de test.'
 $warning.Location = New-Object Drawing.Point(30, 165)
 $warning.Size = New-Object Drawing.Size(540, 85)
 $warning.ForeColor = [Drawing.Color]::FromArgb(255, 205, 120)
@@ -284,13 +284,13 @@ $progress.Style = 'Marquee'
 $form.Controls.Add($progress)
 
 $status = New-Object Windows.Forms.Label
-$status.Text = 'Prêt à vérifier la compatibilité.'
+$status.Text = 'Pret a verifier la compatibilite.'
 $status.Location = New-Object Drawing.Point(30, 292)
 $status.Size = New-Object Drawing.Size(540, 30)
 $form.Controls.Add($status)
 
 $installButton = New-Object Windows.Forms.Button
-$installButton.Text = 'Vérifier et préparer GOS'
+$installButton.Text = 'Verifier et preparer GOS'
 $installButton.Location = New-Object Drawing.Point(285, 335)
 $installButton.Size = New-Object Drawing.Size(180, 34)
 $installButton.BackColor = [Drawing.Color]::FromArgb(67, 136, 237)
@@ -299,23 +299,23 @@ $installButton.FlatStyle = 'Flat'
 $installButton.Add_Click({
     try {
         $installButton.Enabled = $false
-        $status.Text = 'Vérification de la compatibilité…'
+        $status.Text = 'Verification de la compatibilite...'
         [Windows.Forms.Application]::DoEvents()
         Test-Compatibility
 
         $answer = [Windows.Forms.MessageBox]::Show(
-            'GOS Setup va télécharger environ 2,3 Go puis ajouter une entrée au démarrage UEFI. Il ne réduit et ne formate aucune partition. Continuer ?',
-            'Confirmer la préparation', 'YesNo', 'Warning'
+            'GOS Setup va telecharger environ 2,3 Go puis ajouter une entree au demarrage UEFI. Il ne reduit et ne formate aucune partition. Continuer ?',
+            'Confirmer la preparation', 'YesNo', 'Warning'
         )
         if ($answer -ne 'Yes') {
-            $status.Text = 'Opération annulée.'
+            $status.Text = 'Operation annulee.'
             return
         }
 
         Install-GosBoot $progress $status
     } catch {
         Show-Error $_.Exception.Message
-        $status.Text = 'Échec — aucune installation de GOS terminée.'
+        $status.Text = 'Echec - aucune installation de GOS terminee.'
     } finally {
         $installButton.Enabled = $true
     }
@@ -323,7 +323,7 @@ $installButton.Add_Click({
 $form.Controls.Add($installButton)
 
 $removeButton = New-Object Windows.Forms.Button
-$removeButton.Text = 'Retirer l’entrée Live'
+$removeButton.Text = 'Retirer l-entree Live'
 $removeButton.Location = New-Object Drawing.Point(475, 335)
 $removeButton.Size = New-Object Drawing.Size(95, 34)
 $removeButton.BackColor = [Drawing.Color]::FromArgb(52, 68, 93)
@@ -337,9 +337,9 @@ $form.Controls.Add($removeButton)
 $form.Add_Shown({
     try {
         Test-Compatibility
-        $status.Text = 'Compatibilité de base détectée.'
+        $status.Text = 'Compatibilite de base detectee.'
     } catch {
-        $status.Text = 'Compatibilité non confirmée : ' + $_.Exception.Message
+        $status.Text = 'Compatibilite non confirmee : ' + $_.Exception.Message
         $installButton.Enabled = $false
     }
 })
