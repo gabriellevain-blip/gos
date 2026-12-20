@@ -31,7 +31,15 @@ jobs:
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 live-build debootstrap debian-archive-keyring \
                 squashfs-tools xorriso isolinux syslinux-common \
-                grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ca-certificates
+                grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ca-certificates \
+                shim-signed grub-efi-amd64-signed
+
+              # Ajouter aussi les chargeurs signes dans le systeme de fichiers ISO.
+              # Le firmware UEFI de l-ISO utilise une image EFI El Torito separee ;
+              # Windows doit egalement pouvoir lire ces fichiers depuis EFI/BOOT.
+              mkdir -p config/includes.binary/EFI/BOOT
+              install -m 0644 /usr/lib/shim/shimx64.efi.signed config/includes.binary/EFI/BOOT/BOOTX64.EFI
+              install -m 0644 /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed config/includes.binary/EFI/BOOT/GRUBX64.EFI
 
               chmod +x config/includes.chroot/usr/local/bin/gos
               chmod +x config/includes.chroot/usr/local/bin/gos-installer
