@@ -302,23 +302,23 @@ function Get-GosBootEntryGuids {
 function Remove-GosBoot {
     $guids = @(Get-GosBootEntryGuids)
     if ($guids.Count -eq 0) {
-        throw 'Aucune entree GOS identifiee dans le menu Windows. Aucune modification effectuee.'
+        throw 'Aucune entree GOS identifiee dans le magasin de demarrage Windows. Aucune modification effectuee.'
     }
 
     $answer = [System.Windows.Forms.MessageBox]::Show(
-        'Retirer uniquement l-entree GOS du menu de demarrage ? Les fichiers Windows et les partitions ne seront pas touches.',
+        "Retirer les entrees GOS identifiees ? Seuls les objets de demarrage GOS et les fichiers EFI GOS seront retires.",
         'Retirer le demarrage Live', 'YesNo', 'Warning'
     )
     if ($answer -ne 'Yes') { return }
 
-    # Identifier exactement la partition EFI du disque Windows.
     $systemDriveLetter = $env:SystemDrive.TrimEnd(':')
     $windowsPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
     $efiPartitions = @(Get-Partition -DiskNumber $windowsPartition.DiskNumber -ErrorAction Stop |
         Where-Object { $_.GptType -eq '{C12A7328-F81F-11D2-BA4B-00A0C93EC93B}' })
     if ($efiPartitions.Count -ne 1) {
-        throw 'Impossible d-identifier la partition EFI de Windows. Entree non supprimee.'
+        throw 'Impossible d-identifier la partition EFI de Windows. Aucune entree supprimee.'
     }
+
     $efiPartition = $efiPartitions[0]
     $cleanupLetter = $null
     $assignedByGos = $false
@@ -343,39 +343,43 @@ function Remove-GosBoot {
         }
 
         if (-not (Test-Path -LiteralPath (Join-Path $cleanupLetter 'EFI'))) {
-            throw 'La partition EFI n-est pas accessible. Entree non supprimee.'
+            throw 'La partition EFI n-est pas accessible. Aucune entree supprimee.'
         }
 
-        # Revalider chaque entree avant suppression, puis retirer uniquement
-        # les objets GOS dont le chemin pointe vers notre chargeur.
         foreach ($guid in $guids) {
             $entry = & bcdedit.exe /enum $guid /v 2>&1
             $entryText = $entry -join [Environment]::NewLine
-            if ($LASTEXITCODE -ne 0 -or
-                $entryText -notmatch '(?im)^\s*description\s+GOS\s*
+            $isGosDescription = $entryText -match '(?im)^\s*description\s+GOS\s*$'
+            $isGosLoader = $entryText -match '(?im)^\s*path\s+\\EFI\\GOS\\shimx64\.efi\s*$'
+            if ($LASTEXITCODE -ne 0 -or -not $isGosDescription -or -not $isGosLoader) {
+                throw 'Une entree a change depuis sa detection. Aucune suppression supplementaire effectuee.'
+            }
+
+            & bcdedit.exe /set '{fwbootmgr}' displayorder $guid /remove 2>&1 | Out-Null
+            Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
+        }
 
         $gosDirectory = Join-Path $cleanupLetter 'EFI\GOS'
-        foreach ($file in @('shimx64.efi', 'grubx64.efi', 'GOSBOOT.EFI')) {
-            $path = Join-Path $gosDirectory $file
-            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
-        }
-        if ((Test-Path -LiteralPath $gosDirectory) -and
-            (Get-ChildItem -LiteralPath $gosDirectory -Force | Measure-Object).Count -eq 0) {
-            Remove-Item -LiteralPath $gosDirectory -Force
+        if (Test-Path -LiteralPath $gosDirectory) {
+            foreach ($file in @('shimx64.efi', 'grubx64.efi', 'GOSBOOT.EFI')) {
+                $path = Join-Path $gosDirectory $file
+                if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+            }
+            if ((Get-ChildItem -LiteralPath $gosDirectory -Force | Measure-Object).Count -eq 0) {
+                Remove-Item -LiteralPath $gosDirectory -Force
+            }
         }
 
-        # Ne toucher a EFI/debian/grub.cfg que s'il s'agit de notre configuration GOS.
         $debianDirectory = Join-Path $cleanupLetter 'EFI\debian'
         $gosConfig = Join-Path $debianDirectory 'grub.cfg'
         if (Test-Path -LiteralPath $gosConfig) {
             $configText = Get-Content -LiteralPath $gosConfig -Raw
             if ($configText -match 'GOS-V1-amd64\.iso') {
                 Remove-Item -LiteralPath $gosConfig -Force
+                if ((Get-ChildItem -LiteralPath $debianDirectory -Force | Measure-Object).Count -eq 0) {
+                    Remove-Item -LiteralPath $debianDirectory -Force
+                }
             }
-        }
-        if ((Test-Path -LiteralPath $debianDirectory) -and
-            (Get-ChildItem -LiteralPath $debianDirectory -Force | Measure-Object).Count -eq 0) {
-            Remove-Item -LiteralPath $debianDirectory -Force
         }
     } finally {
         if ($assignedByGos -and $cleanupLetter) {
@@ -383,7 +387,10 @@ function Remove-GosBoot {
         }
     }
 
-    [System.Windows.Forms.MessageBox]::Show('L-entree de demarrage GOS et ses fichiers associes ont ete retires. Windows et ses partitions sont conserves.', 'GOS Setup') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show(
+        'Les entrees GOS identifiees ont ete retirees. Windows et ses partitions sont conserves.',
+        'GOS Setup', 'OK', 'Information'
+    ) | Out-Null
 }
 
 # Journal local pour que toute erreur reste visible et exploitable.
