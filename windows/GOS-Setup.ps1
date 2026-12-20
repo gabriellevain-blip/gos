@@ -243,7 +243,12 @@ initrd (gosiso)/live/initrd.img
         try {
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'device', "partition=$EspLetter")
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\shimx64.efi')
-            Run-External 'bcdedit.exe' @('/set', '{fwbootmgr}', 'displayorder', $createdGuid, '/addlast')
+            # Afficher explicitement le menu Windows Boot Manager.
+            # L'entree UEFI firmware seule n'etait pas presente au redemarrage
+            # sur le Lenovo de test : Windows demarrait directement.
+            Run-External 'bcdedit.exe' @('/set', '{bootmgr}', 'displaybootmenu', 'yes')
+            Run-External 'bcdedit.exe' @('/displayorder', $createdGuid, '/addlast')
+            Run-External 'bcdedit.exe' @('/timeout', '10')
         } catch {
             & bcdedit.exe /delete $createdGuid /cleanup | Out-Null
             $createdGuid = $null
@@ -355,6 +360,8 @@ function Remove-GosBoot {
                 throw 'Une entree a change depuis sa detection. Aucune suppression supplementaire effectuee.'
             }
 
+            # Retirer l'entree des deux listes possibles avant de supprimer l'objet.
+            & bcdedit.exe /displayorder $guid /remove 2>&1 | Out-Null
             & bcdedit.exe /set '{fwbootmgr}' displayorder $guid /remove 2>&1 | Out-Null
             Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
         }
