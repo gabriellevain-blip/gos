@@ -65,7 +65,7 @@ jobs:
 
                       ProcessStartInfo start = new ProcessStartInfo();
                       start.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0\\powershell.exe");
-                      start.Arguments = "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File \\"" + scriptPath + "\\"";
+                      start.Arguments = "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File \"" + scriptPath + "\"";
                       // Elevation demandee directement par le lanceur natif.
                       start.UseShellExecute = true;
                       start.Verb = "runas";
