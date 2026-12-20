@@ -44,7 +44,8 @@ function Test-Compatibility {
         throw 'Secure Boot est activé. Le chargeur GOS de test n’est pas signé. Aucun changement effectué.'
     }
 
-    $systemPartition = Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(':') -ErrorAction Stop
+    $systemDriveLetter = ($env:SystemDrive).TrimEnd(':')
+    $systemPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
     $systemDisk = Get-Disk -Number $systemPartition.DiskNumber -ErrorAction Stop
     if ($systemDisk.PartitionStyle -ne 'GPT') {
         throw 'Le disque Windows n’est pas en GPT. Aucun changement effectué.'
