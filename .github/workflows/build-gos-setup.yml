@@ -53,3 +53,16 @@ jobs:
             Il ne redimensionne et ne formate aucune partition Windows.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verifier et publier directement le fichier EXE
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload gos-installer-test output/GOS-Setup.exe --repo $env:GITHUB_REPOSITORY --clobber
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/gos-installer-test" | ConvertFrom-Json
+          $asset = $release.assets | Where-Object { $_.name -eq "GOS-Setup.exe" }
+          if (-not $asset -or $asset.size -lt 10000) {
+            throw "GOS-Setup.exe absent ou incomplet dans la publication."
+          }
+          Write-Host "EXE publie : $($asset.browser_download_url) ($($asset.size) octets)"
