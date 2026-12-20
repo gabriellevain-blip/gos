@@ -41,8 +41,12 @@ jobs:
               install -m 0644 /usr/lib/shim/shimx64.efi.signed config/includes.binary/EFI/BOOT/BOOTX64.EFI
               install -m 0644 /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed config/includes.binary/EFI/BOOT/GRUBX64.EFI
               # Refuser une ISO dont shim ne possède pas la signature Microsoft UEFI CA 2023.
-              sbverify --list /usr/lib/shim/shimx64.efi.signed | tee /tmp/gos-shim-signatures.txt
-              grep -q 'Microsoft UEFI CA 2023' /tmp/gos-shim-signatures.txt
+              shim_signatures="$(sbverify --list /usr/lib/shim/shimx64.efi.signed 2>&1)"
+              printf '%s\\n' "$shim_signatures"
+              case "$shim_signatures" in
+                *"UEFI CA 2023"*) echo "Signature Microsoft UEFI CA 2023 detectee." ;;
+                *) echo "ERREUR : shim ne contient pas la signature Microsoft UEFI CA 2023."; exit 1 ;;
+              esac
               mkdir -p config/includes.binary/EFI/debian
               printf "%s\\n" \
                 "set timeout=10" \
