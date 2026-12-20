@@ -104,9 +104,9 @@ Un thème Plymouth GOS bleu nuit a été ajouté à l'image, avec le logo textue
 
 ## Démarrage depuis Windows sans clé USB — expérimental
 
-Le dépôt contient les premiers éléments d'un démarrage de l'ISO depuis le disque interne : un chargeur UEFI GRUB autonome, une configuration de démarrage ISO et des scripts Windows pour vérifier la machine, installer une entrée dans Windows Boot Manager et la retirer. Le chargeur est intégré à la prochaine ISO construite par GitHub Actions.
+Le dépôt prépare un démarrage de l'ISO depuis le disque interne avec une chaîne EFI Debian signée (shim Microsoft + GRUB signé Debian), une configuration de démarrage ISO et des scripts Windows. La branche `secure-boot-test` remplace le chargeur autonome non signé par ces binaires signés et adapte l'entrée Windows Boot Manager.
 
-**Cette méthode n'est pas encore validée sur une machine réelle.** Le chargeur actuel n'est pas signé pour Secure Boot ; le script refuse de procéder si Secure Boot est activé ou si son état est inconnu. Ne désactive pas Secure Boot pour essayer cette version. Le script d'installation touche à la partition EFI et au magasin BCD Windows : ne l'exécute pas avant la validation en machine virtuelle et sur du matériel de test.
+**Cette méthode reste expérimentale et n'est pas validée sur une machine réelle.** La présence de signatures ne garantit pas que tous les firmwares accepteront les binaires ni que GRUB trouvera correctement sa configuration et l'ISO. Ne désactive pas Secure Boot pour essayer cette version. Le script modifie la partition EFI et le magasin BCD Windows ; il doit d'abord être construit et testé en machine virtuelle, puis sur le Lenovo de test. Il ne faut pas utiliser cette branche comme installateur prêt à l'emploi.
 
 La session lancée depuis l'ISO reste une session Live. Elle ne constitue pas encore une installation permanente et le parcours Calamares de conservation de Windows n'est pas activé.
 
