@@ -30,6 +30,9 @@ jobs:
           Write-Host "Syntaxe PowerShell valide."
           $functions = Select-String -Path .\windows\GOS-Setup.ps1 -Pattern '^function Remove-GosBoot\s*\{' 
           if (@($functions).Count -ne 1) { throw "La fonction Remove-GosBoot est absente ou dupliquee." }
+          $detector = Select-String -Path .\windows\GOS-Setup.ps1 -Pattern '^function Get-GosBootEntryGuids\s*\{'
+          if (@($detector).Count -ne 1) { throw "Le detecteur unifie des entrees GOS est absent ou duplique." }
+          if (Select-String -Path .\windows\GOS-Setup.ps1 -Pattern 'Get-GosBootEntryGuid\s*\(') { throw "Ancienne fonction de detection obsolete encore presente." }
 
       - name: Compiler GOS Setup en EXE
         shell: pwsh
