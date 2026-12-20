@@ -336,7 +336,7 @@ function Remove-GosBoot {
                 Where-Object { $_ -notin $usedLetters } |
                 Select-Object -First 1
             if (-not $freeLetter) { throw 'Aucune lettre libre pour acceder a la partition EFI.' }
-            Add-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($freeLetter + ':\\') -ErrorAction Stop
+            Add-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($freeLetter + ':\') -ErrorAction Stop
             $cleanupLetter = $freeLetter + ':'
             $assignedByGos = $true
         }
@@ -355,7 +355,7 @@ function Remove-GosBoot {
         Run-External 'bcdedit.exe' @('/displayorder', $guid, '/remove')
         Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
 
-        $gosDirectory = Join-Path $cleanupLetter 'EFI\\GOS'
+        $gosDirectory = Join-Path $cleanupLetter 'EFI\GOS'
         foreach ($file in @('shimx64.efi', 'grubx64.efi', 'GOSBOOT.EFI')) {
             $path = Join-Path $gosDirectory $file
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
@@ -366,11 +366,11 @@ function Remove-GosBoot {
         }
 
         # Ne toucher a EFI/debian/grub.cfg que s'il s'agit de notre configuration GOS.
-        $debianDirectory = Join-Path $cleanupLetter 'EFI\\debian'
+        $debianDirectory = Join-Path $cleanupLetter 'EFI\debian'
         $gosConfig = Join-Path $debianDirectory 'grub.cfg'
         if (Test-Path -LiteralPath $gosConfig) {
             $configText = Get-Content -LiteralPath $gosConfig -Raw
-            if ($configText -match 'GOS-V1-amd64\\.iso') {
+            if ($configText -match 'GOS-V1-amd64\.iso') {
                 Remove-Item -LiteralPath $gosConfig -Force
             }
         }
@@ -380,7 +380,7 @@ function Remove-GosBoot {
         }
     } finally {
         if ($assignedByGos -and $cleanupLetter) {
-            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($cleanupLetter + '\\') -ErrorAction SilentlyContinue
+            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($cleanupLetter + '\') -ErrorAction SilentlyContinue
         }
     }
 
