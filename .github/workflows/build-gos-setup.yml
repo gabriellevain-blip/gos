@@ -17,6 +17,20 @@ jobs:
       - name: Récupérer le projet
         uses: actions/checkout@v4
 
+      - name: Verifier la syntaxe PowerShell avant compilation
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\windows\GOS-Setup.ps1), [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error ("Ligne {0}, colonne {1} : {2}" -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message) }
+            throw "Le script GOS Setup contient des erreurs de syntaxe. Compilation et publication interdites."
+          }
+          Write-Host "Syntaxe PowerShell valide."
+          $functions = Select-String -Path .\windows\GOS-Setup.ps1 -Pattern '^function Remove-GosBoot\s*\{' 
+          if (@($functions).Count -ne 1) { throw "La fonction Remove-GosBoot est absente ou dupliquee." }
+
       - name: Compiler GOS Setup en EXE
         shell: pwsh
         run: |
