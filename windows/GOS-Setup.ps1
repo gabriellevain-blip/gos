@@ -417,13 +417,17 @@ try {
 
 if (-not (Test-Admin)) {
     try {
-        $currentExe = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
-        if ([IO.Path]::GetExtension($currentExe) -ieq '.exe') {
-            Start-Process -FilePath $currentExe -Verb RunAs
-        } else {
-            $elevatedArguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
-            Start-Process powershell.exe -Verb RunAs -ArgumentList $elevatedArguments
-        }
+        # Toujours relancer le script PowerShell lui-meme avec elevation.
+        # Le lanceur EXE n'est pas le processus courant : relancer powershell.exe
+        # sans -File faisait apparaitre une fenetre vide qui se fermait aussitot.
+        $powershellExe = Join-Path $PSHOME 'powershell.exe'
+        $elevatedArguments = @(
+            '-NoProfile'
+            '-STA'
+            '-ExecutionPolicy', 'Bypass'
+            '-File', ('"' + $PSCommandPath + '"')
+        )
+        Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList $elevatedArguments
     } catch {
         [System.Windows.Forms.MessageBox]::Show("GOS Setup n'a pas pu obtenir les droits administrateur." + [Environment]::NewLine + $_.Exception.Message, 'GOS Setup', 'OK', 'Error') | Out-Null
     }
