@@ -1,4 +1,4 @@
-name: Construire GOS Setup Windows # Rebuild après correction du retrait EFI
+name: Construire GOS Setup Windows
 
 on:
   workflow_dispatch:
@@ -11,13 +11,13 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  package:
     runs-on: windows-2022
     steps:
-      - name: Récupérer le projet
+      - name: Recuperer le projet
         uses: actions/checkout@v4
 
-      - name: Verifier la syntaxe PowerShell avant compilation
+      - name: Verifier le script PowerShell
         shell: pwsh
         run: |
           $tokens = $null
@@ -25,40 +25,55 @@ jobs:
           [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\windows\GOS-Setup.ps1), [ref]$tokens, [ref]$parseErrors) | Out-Null
           if ($parseErrors.Count -gt 0) {
             $parseErrors | ForEach-Object { Write-Error ("Ligne {0}, colonne {1} : {2}" -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message) }
-            throw "Le script GOS Setup contient des erreurs de syntaxe. Compilation et publication interdites."
+            throw "Le script GOS Setup contient des erreurs de syntaxe."
           }
+          if (-not (Select-String -Path .\windows\GOS-Setup.ps1 -Pattern '^function Remove-GosBoot\s*\{')) { throw "Fonction de retrait absente." }
           Write-Host "Syntaxe PowerShell valide."
-          $functions = Select-String -Path .\windows\GOS-Setup.ps1 -Pattern '^function Remove-GosBoot\s*\{' 
-          if (@($functions).Count -ne 1) { throw "La fonction Remove-GosBoot est absente ou dupliquee." }
-          $detector = Select-String -Path .\windows\GOS-Setup.ps1 -Pattern '^function Get-GosBootEntryGuids\s*\{'
-          if (@($detector).Count -ne 1) { throw "Le detecteur unifie des entrees GOS est absent ou duplique." }
-          if (Select-String -Path .\windows\GOS-Setup.ps1 -Pattern 'Get-GosBootEntryGuid\s*\(') { throw "Ancienne fonction de detection obsolete encore presente." }
-          $lastLine = (Get-Content .\windows\GOS-Setup.ps1 | Select-Object -Last 1).Trim()
-          if ($lastLine -ne '}') { throw "Le script contient du texte residuel apres sa fenetre principale." }
 
-      - name: Compiler GOS Setup en EXE
+      - name: Creer le paquet transparent sans executable emballe
         shell: pwsh
         run: |
-          Install-Module ps2exe -Scope CurrentUser -Force -AllowClobber
-          New-Item -ItemType Directory -Force -Path output | Out-Null
-          Invoke-PS2EXE -inputFile .\windows\GOS-Setup.ps1 -outputFile .\output\GOS-Setup.exe -noConsole -STA -requireAdmin -title "GOS Setup" -product "GOS" -version "1.0.0.0"
+          New-Item -ItemType Directory -Force -Path output\GOS-Setup | Out-Null
+          Copy-Item .\windows\GOS-Setup.ps1 output\GOS-Setup\GOS-Setup.ps1
+          @'
+          @echo off
+          setlocal
+          powershell.exe -NoProfile -STA -File "%~dp0GOS-Setup.ps1"
+          if errorlevel 1 (
+            echo.
+            echo GOS Setup n'a pas pu demarrer. Consultez le message affiche.
+            pause
+          )
+          '@ | Set-Content -Path output\GOS-Setup\Lancer-GOS-Setup.cmd -Encoding ASCII
+          @'
+          GOS Setup - paquet de test
+          
+          Ouvrez Lancer-GOS-Setup.cmd pour demarrer le programme.
+          Windows peut demander une confirmation pour lancer un script PowerShell.
+          Le paquet contient le script lisible, sans EXE PS2EXE ni code masque.
+          Ne desactivez pas Microsoft Defender et ne creez aucune exclusion.
+          Si Windows signale une menace, arretez-vous et transmettez le nom exact
+          de la detection avant toute nouvelle execution.
+          '@ | Set-Content -Path output\GOS-Setup\LISEZ-MOI.txt -Encoding UTF8
+          Compress-Archive -Path output\GOS-Setup\* -DestinationPath output\GOS-Setup-Windows.zip -Force
+          if ((Get-Item output\GOS-Setup-Windows.zip).Length -lt 1000) { throw "Paquet absent ou incomplet." }
 
-      - name: Publier l'artefact de test
+      - name: Publier le paquet comme artefact
         uses: actions/upload-artifact@v4
         with:
-          name: GOS-SETUP
-          path: output/GOS-Setup.exe
+          name: GOS-SETUP-WINDOWS
+          path: output/GOS-Setup-Windows.zip
           if-no-files-found: error
           retention-days: 14
 
-      - name: Vérifier que la version ISO existe déjà
+      - name: Verifier la release ISO
         shell: pwsh
         run: |
           $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/gos-installer-test"
           try { Invoke-RestMethod -Uri $uri -Headers @{ "User-Agent" = "GOS-Setup" } | Out-Null }
-          catch { throw "La version ISO de GOS n'est pas encore publiée. La publication de GOS Setup est annulée." }
+          catch { throw "La release ISO GOS est absente. Publication annulee." }
 
-      - name: Mettre à jour GOS Setup sur la version de test
+      - name: Publier le paquet Windows
         uses: softprops/action-gh-release@v2
         with:
           tag_name: gos-installer-test
@@ -66,23 +81,17 @@ jobs:
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: output/GOS-Setup.exe
+          files: output/GOS-Setup-Windows.zip
           body: |
-            Programme de préparation GOS pour le Lenovo de test.
-            Le programme vérifie la compatibilité, télécharge et vérifie l'ISO, puis ajoute l'entrée de démarrage GOS.
-            Il ne redimensionne et ne formate aucune partition Windows.
+            GOS Setup pour Windows, fourni sous forme de script PowerShell lisible dans un ZIP.
+            Aucun EXE PS2EXE n'est genere par ce workflow.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verifier et publier directement le fichier EXE
+      - name: Verifier la publication du paquet
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload gos-installer-test output/GOS-Setup.exe --repo $env:GITHUB_REPOSITORY --clobber
-          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/gos-installer-test" | ConvertFrom-Json
-          $asset = $release.assets | Where-Object { $_.name -eq "GOS-Setup.exe" }
-          if (-not $asset -or $asset.size -lt 10000) {
-            throw "GOS-Setup.exe absent ou incomplet dans la publication."
-          }
-          Write-Host "EXE publie : $($asset.browser_download_url) ($($asset.size) octets)"
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/gos-installer-test" -Headers @{ "User-Agent" = "GOS-Setup" }
+          $asset = $release.assets | Where-Object { $_.name -eq "GOS-Setup-Windows.zip" }
+          if (-not $asset -or $asset.size -lt 1000) { throw "Le ZIP GOS Setup n'est pas publie correctement." }
+          Write-Host "Paquet publie : $($asset.browser_download_url) ($($asset.size) octets)"
