@@ -277,23 +277,31 @@ initrd (gosiso)/live/initrd.img
     }
 }
 
-function Remove-GosBoot {
+function Get-GosBootEntryGuid {
     $allEntries = & bcdedit.exe /enum all /v 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw 'Impossible de lire le menu de demarrage Windows.'
     }
 
-    $blocks = ($allEntries -join [Environment]::NewLine) -split "(?m)^\s*\r?\n"
-    $guid = $null
-    foreach ($block in $blocks) {
-        if ($block -match '(?im)^description\s+GOS\s*$' -and
-            $block -match '(?im)^identifier\s+(\{[0-9a-f-]{36}\})\s*$') {
-            $guid = $Matches[1]
-            break
+    # Ne pas decouper la sortie selon les lignes vides : leur format varie
+    # selon la langue et la version de Windows. Verifier chaque identifiant.
+    $identifiers = [regex]::Matches(($allEntries -join [Environment]::NewLine), '(?i)\\{[0-9a-f-]{36}\\}') |
+        ForEach-Object { $_.Value } | Select-Object -Unique
+
+    foreach ($candidate in $identifiers) {
+        $entry = & bcdedit.exe /enum $candidate /v 2>&1
+        if ($LASTEXITCODE -eq 0 -and
+            (($entry -join [Environment]::NewLine) -match '(?im)^\\s*description\\s+GOS\\s*$')) {
+            return $candidate
         }
     }
+    return $null
+}
+
+function Remove-GosBoot {
+    $guid = Get-GosBootEntryGuid
     if (-not $guid) {
-        throw 'Aucune entree GOS trouvee.'
+        throw 'Aucune entree GOS identifiee dans le menu Windows. Aucune modification effectuee.'
     }
 
     $answer = [System.Windows.Forms.MessageBox]::Show(
@@ -302,16 +310,52 @@ function Remove-GosBoot {
     )
     if ($answer -ne 'Yes') { return }
 
-    Run-External 'bcdedit.exe' @('/displayorder', $guid, '/remove')
-    Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
+    # Identifier exactement la partition EFI du disque Windows.
+    $systemDriveLetter = $env:SystemDrive.TrimEnd(':')
+    $windowsPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
+    $efiPartitions = @(Get-Partition -DiskNumber $windowsPartition.DiskNumber -ErrorAction Stop |
+        Where-Object { $_.GptType -eq '{C12A7328-F81F-11D2-BA4B-00A0C93EC93B}' })
+    if ($efiPartitions.Count -ne 1) {
+        throw 'Impossible d-identifier la partition EFI de Windows. Entree non supprimee.'
+    }
+    $efiPartition = $efiPartitions[0]
+    $cleanupLetter = $null
+    $assignedByGos = $false
 
-    $mountedForCleanup = $false
     try {
-        if (-not (Get-PSDrive -Name 'S' -ErrorAction SilentlyContinue)) {
-            Run-External 'mountvol.exe' @('S:', '/S')
-            $mountedForCleanup = $true
+        if ($efiPartition.DriveLetter) {
+            $cleanupLetter = ([string]$efiPartition.DriveLetter) + ':'
+        } else {
+            $usedLetters = @(
+                Get-Volume -ErrorAction Stop |
+                    Where-Object { $_.DriveLetter } |
+                    ForEach-Object { ([string]$_.DriveLetter).ToUpperInvariant() }
+            )
+            $usedLetters += @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
+            $freeLetter = @('Z','Y','X','W','V','U','T','S','R','Q','P','O','N','M','L','K','J','I','H','G','F','E','D') |
+                Where-Object { $_ -notin $usedLetters } |
+                Select-Object -First 1
+            if (-not $freeLetter) { throw 'Aucune lettre libre pour acceder a la partition EFI.' }
+            Add-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($freeLetter + ':\\') -ErrorAction Stop
+            $cleanupLetter = $freeLetter + ':'
+            $assignedByGos = $true
         }
-        $gosDirectory = 'S:\EFI\GOS'
+
+        if (-not (Test-Path -LiteralPath (Join-Path $cleanupLetter 'EFI'))) {
+            throw 'La partition EFI n-est pas accessible. Entree non supprimee.'
+        }
+
+        # Verifier a nouveau l'entree juste avant de la retirer.
+        $entry = & bcdedit.exe /enum $guid /v 2>&1
+        if ($LASTEXITCODE -ne 0 -or
+            (($entry -join [Environment]::NewLine) -notmatch '(?im)^\\s*description\\s+GOS\\s*$')) {
+            throw 'L-entree GOS a change. Aucune suppression effectuee.'
+        }
+
+        Run-External 'bcdedit.exe' @('/displayorder', $guid, '/remove')
+        Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
+
+        $gosDirectory = Join-Path $cleanupLetter 'EFI\\GOS'
         foreach ($file in @('shimx64.efi', 'grubx64.efi', 'GOSBOOT.EFI')) {
             $path = Join-Path $gosDirectory $file
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
@@ -321,17 +365,26 @@ function Remove-GosBoot {
             Remove-Item -LiteralPath $gosDirectory -Force
         }
 
-        $debianDirectory = 'S:\EFI\debian'
+        # Ne toucher a EFI/debian/grub.cfg que s'il s'agit de notre configuration GOS.
+        $debianDirectory = Join-Path $cleanupLetter 'EFI\\debian'
         $gosConfig = Join-Path $debianDirectory 'grub.cfg'
-        if (Test-Path -LiteralPath $gosConfig) { Remove-Item -LiteralPath $gosConfig -Force }
+        if (Test-Path -LiteralPath $gosConfig) {
+            $configText = Get-Content -LiteralPath $gosConfig -Raw
+            if ($configText -match 'GOS-V1-amd64\\.iso') {
+                Remove-Item -LiteralPath $gosConfig -Force
+            }
+        }
         if ((Test-Path -LiteralPath $debianDirectory) -and
             (Get-ChildItem -LiteralPath $debianDirectory -Force | Measure-Object).Count -eq 0) {
             Remove-Item -LiteralPath $debianDirectory -Force
         }
     } finally {
-        if ($mountedForCleanup) { & mountvol.exe 'S:' /D | Out-Null }
+        if ($assignedByGos -and $cleanupLetter) {
+            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($cleanupLetter + '\\') -ErrorAction SilentlyContinue
+        }
     }
-    [System.Windows.Forms.MessageBox]::Show('L-entree de demarrage Live et les fichiers GOS associes ont ete retires.', 'GOS Setup') | Out-Null
+
+    [System.Windows.Forms.MessageBox]::Show('L-entree de demarrage GOS et ses fichiers associes ont ete retires. Windows et ses partitions sont conserves.', 'GOS Setup') | Out-Null
 }
 
 # Journal local pour que toute erreur reste visible et exploitable.
