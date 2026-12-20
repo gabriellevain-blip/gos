@@ -65,11 +65,11 @@ jobs:
 
                       ProcessStartInfo start = new ProcessStartInfo();
                       start.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0\\powershell.exe");
-                      start.Arguments = "-NoProfile -STA -File \"" + scriptPath + "\"";
-                      start.Arguments = "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + scriptPath + "\"";
-                      start.UseShellExecute = false;
-                      start.CreateNoWindow = true;
-                      start.WindowStyle = ProcessWindowStyle.Hidden;
+                      start.Arguments = "-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File \\"" + scriptPath + "\\"";
+                      // Elevation demandee directement par le lanceur natif.
+                      start.UseShellExecute = true;
+                      start.Verb = "runas";
+                      start.WindowStyle = ProcessWindowStyle.Normal;
                       using (Process process = Process.Start(start))
                       {
                           process.WaitForExit();
