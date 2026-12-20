@@ -284,7 +284,7 @@ function Get-GosBootEntryGuids {
 
     $identifiers = [regex]::Matches(($allEntries -join [Environment]::NewLine), '(?i)\{[0-9a-f-]{36}\}') |
         ForEach-Object { $_.Value } | Select-Object -Unique
-    $matches = @()
+    $foundGuids = @()
 
     foreach ($candidate in $identifiers) {
         $entry = & bcdedit.exe /enum $candidate /v 2>&1
@@ -293,10 +293,10 @@ function Get-GosBootEntryGuids {
         $isGosDescription = $entryText -match '(?im)^\s*description\s+GOS\s*$'
         $isGosLoader = $entryText -match '(?im)^\s*path\s+\\EFI\\GOS\\shimx64\.efi\s*$'
         if ($isGosDescription -and $isGosLoader) {
-            $matches += $candidate
+            $foundGuids += $candidate
         }
     }
-    return @($matches | Select-Object -Unique)
+    return @($foundGuids | Select-Object -Unique)
 }
 
 function Remove-GosBoot {
