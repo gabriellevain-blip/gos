@@ -427,7 +427,7 @@ if (-not (Test-Admin)) {
             '-ExecutionPolicy', 'Bypass'
             '-File', ('"' + $PSCommandPath + '"')
         )
-        Start-Process -FilePath $powershellExe -Verb RunAs -ArgumentList $elevatedArguments
+        Start-Process -FilePath $powershellExe -Verb RunAs -WindowStyle Hidden -ArgumentList $elevatedArguments
     } catch {
         [System.Windows.Forms.MessageBox]::Show("GOS Setup n'a pas pu obtenir les droits administrateur." + [Environment]::NewLine + $_.Exception.Message, 'GOS Setup', 'OK', 'Error') | Out-Null
     }
