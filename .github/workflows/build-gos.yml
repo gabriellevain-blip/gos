@@ -31,7 +31,7 @@ jobs:
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 live-build debootstrap debian-archive-keyring \
                 squashfs-tools xorriso isolinux syslinux-common \
-                grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ca-certificates \
+                grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ca-certificates sbsigntool \
                 shim-signed grub-efi-amd64-signed
 
               # Ajouter aussi les chargeurs signes dans le systeme de fichiers ISO.
@@ -40,6 +40,9 @@ jobs:
               mkdir -p config/includes.binary/EFI/BOOT
               install -m 0644 /usr/lib/shim/shimx64.efi.signed config/includes.binary/EFI/BOOT/BOOTX64.EFI
               install -m 0644 /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed config/includes.binary/EFI/BOOT/GRUBX64.EFI
+              # Refuser une ISO dont shim ne possède pas la signature Microsoft UEFI CA 2023.
+              sbverify --list /usr/lib/shim/shimx64.efi.signed | tee /tmp/gos-shim-signatures.txt
+              grep -q 'Microsoft UEFI CA 2023' /tmp/gos-shim-signatures.txt
               mkdir -p config/includes.binary/EFI/debian
               printf "%s\\n" \
                 "set timeout=10" \
