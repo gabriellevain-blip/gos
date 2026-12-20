@@ -50,3 +50,5 @@ GOS Setup Windows bootstrapper: build EXE, download and verify split ISO assets,
 Final GOS Setup build: include the Windows bootstrapper, Calamares GOS branding, safe partition choice, Windows boot detection, and PolicyKit authentication agent.
 
 GOS Setup reliability fix: correct elevation relaunch for compiled EXE and show fatal errors with a local diagnostic log.
+
+Persistent installer launcher update: 47698cf2d6e07eac2dd848a9b5ee43c8490f88c9
