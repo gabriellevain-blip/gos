@@ -88,10 +88,38 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Supprimer l'ancien EXE non signe et verifier le nouveau paquet
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $repo = $env:GITHUB_REPOSITORY
+          $release = gh api "repos/$repo/releases/tags/gos-installer-test" | ConvertFrom-Json
+          $oldExe = @($release.assets | Where-Object { $_.name -eq "GOS-Setup.exe" })
+          foreach ($asset in $oldExe) {
+            gh api --method DELETE "repos/$repo/releases/assets/$($asset.id)"
+            if ($LASTEXITCODE -ne 0) { throw "Impossible de retirer l'ancien EXE non signe." }
+            Write-Host "Ancien EXE retire de la release."
+          }
+
       - name: Verifier la publication du paquet
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/gos-installer-test" -Headers @{ "User-Agent" = "GOS-Setup" }
-          $asset = $release.assets | Where-Object { $_.name -eq "GOS-Setup-Windows.zip" }
-          if (-not $asset -or $asset.size -lt 1000) { throw "Le ZIP GOS Setup n'est pas publie correctement." }
-          Write-Host "Paquet publie : $($asset.browser_download_url) ($($asset.size) octets)"
+          $ErrorActionPreference = "Stop"
+          $repo = $env:GITHUB_REPOSITORY
+          $verified = $false
+          for ($attempt = 1; $attempt -le 6; $attempt++) {
+            $release = gh api "repos/$repo/releases/tags/gos-installer-test" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "Lecture de la release impossible." }
+            $asset = @($release.assets | Where-Object { $_.name -eq "GOS-Setup-Windows.zip" } | Select-Object -First 1)
+            if ($asset.Count -gt 0 -and [int64]$asset[0].size -ge 1000) {
+              Write-Host "Paquet publie : $($asset[0].browser_download_url) ($($asset[0].size) octets)"
+              $verified = $true
+              break
+            }
+            Start-Sleep -Seconds 3
+          }
+          if (-not $verified) { throw "Le ZIP GOS Setup n'est pas visible dans la release apres plusieurs controles." }
