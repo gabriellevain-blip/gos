@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lance l'installateur Calamares fourni avec GOS depuis la session Live."""
+"""Lance l'installation persistante de GOS avec Calamares depuis l'environnement de démarrage."""
 import shutil
 import subprocess
 import gi
@@ -16,38 +16,57 @@ button { background: #4388ed; color: white; border: 0; border-radius: 8px; paddi
 button.cancel { background: #34445d; }
 """
 
+def show_error(parent, title, message):
+    dialog = Gtk.MessageDialog(
+        transient_for=parent, flags=0, message_type=Gtk.MessageType.ERROR,
+        buttons=Gtk.ButtonsType.OK, text=title)
+    dialog.format_secondary_text(message)
+    dialog.run()
+    dialog.destroy()
+
 def main():
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-    window = Gtk.Window(title="Installer GOS")
-    window.set_default_size(620, 430)
+    window = Gtk.Window(title="Installation persistante de GOS")
+    window.set_default_size(650, 470)
     window.set_border_width(24)
     window.set_position(Gtk.WindowPosition.CENTER)
     window.connect("destroy", Gtk.main_quit)
 
     root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
-    heading = Gtk.Label(label="Installer GOS")
+    heading = Gtk.Label(label="Installer GOS sur le disque")
     heading.get_style_context().add_class("title")
     heading.set_xalign(0)
     root.pack_start(heading, False, False, 0)
 
     intro = Gtk.Label(label=(
-        "Bienvenue dans l'installation de GOS. L'assistant va vérifier les disques, "
-        "puis proposer les choix de partitionnement disponibles sur ce PC."
+        "Cette opération installe GOS réellement sur le disque interne. "
+        "Après l'installation et le redémarrage, GOS conservera tes fichiers, "
+        "tes comptes et tes réglages : ce ne sera plus une session Live."
     ))
     intro.set_line_wrap(True)
     intro.set_xalign(0)
     intro.get_style_context().add_class("panel")
     root.pack_start(intro, False, False, 0)
 
+    explanation = Gtk.Label(label=(
+        "L'environnement de démarrage actuel sert uniquement à lancer l'installation. "
+        "Il ne sera pas utilisé comme système définitif. L'assistant Calamares va "
+        "installer GOS sur le disque que tu choisiras."
+    ))
+    explanation.set_line_wrap(True)
+    explanation.set_xalign(0)
+    root.pack_start(explanation, False, False, 0)
+
     warning = Gtk.Label(label=(
-        "IMPORTANT — Pour conserver Windows, choisis « Installer à côté » si cette "
-        "option est proposée. Ne choisis jamais « Effacer le disque ». Vérifie le "
-        "résumé des partitions avant de confirmer l'installation. Sauvegarde tes "
-        "fichiers importants avant toute modification du disque."
+        "IMPORTANT — Sauvegarde tes fichiers avant de continuer. Pour garder Windows, "
+        "choisis « Installer à côté » uniquement si cette option est proposée. "
+        "Ne choisis jamais « Effacer le disque ». Si tu ne vois pas clairement "
+        "l'option souhaitée, arrête-toi et demande de l'aide. Vérifie le résumé "
+        "des partitions avant de confirmer."
     ))
     warning.set_line_wrap(True)
     warning.set_xalign(0)
@@ -55,12 +74,12 @@ def main():
     root.pack_start(warning, True, True, 0)
 
     buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-    cancel = Gtk.Button(label="Pas maintenant")
+    cancel = Gtk.Button(label="Annuler")
     cancel.get_style_context().add_class("cancel")
     cancel.connect("clicked", lambda *_: window.destroy())
     buttons.pack_start(cancel, False, False, 0)
 
-    install = Gtk.Button(label="Continuer vers l'installation")
+    install = Gtk.Button(label="Lancer l'installation persistante")
     install.connect("clicked", lambda *_: launch_installer(window))
     buttons.pack_end(install, False, False, 0)
     root.pack_end(buttons, False, False, 0)
@@ -70,26 +89,20 @@ def main():
     Gtk.main()
 
 def launch_installer(window):
-    command = shutil.which("calamares-install-debian")
+    command = shutil.which("calamares-install-debian") or shutil.which("calamares")
     if not command:
-        dialog = Gtk.MessageDialog(
-            transient_for=window, flags=0, message_type=Gtk.MessageType.ERROR,
-            buttons=Gtk.ButtonsType.OK, text="Installateur indisponible")
-        dialog.format_secondary_text(
-            "Le paquet calamares-settings-debian n'a pas fourni la commande calamares-install-debian.")
-        dialog.run()
-        dialog.destroy()
+        show_error(
+            window, "Installateur indisponible",
+            "Calamares n'est pas installé dans cette image GOS. "
+            "Aucun disque n'a été modifié.")
         return
     try:
         subprocess.Popen([command], start_new_session=True)
         window.destroy()
     except OSError as error:
-        dialog = Gtk.MessageDialog(
-            transient_for=window, flags=0, message_type=Gtk.MessageType.ERROR,
-            buttons=Gtk.ButtonsType.OK, text="Impossible de lancer l'installateur")
-        dialog.format_secondary_text(str(error))
-        dialog.run()
-        dialog.destroy()
+        show_error(
+            window, "Impossible de lancer l'installation",
+            f"{error}\nAucun disque n'a été modifié.")
 
 if __name__ == "__main__":
     main()
