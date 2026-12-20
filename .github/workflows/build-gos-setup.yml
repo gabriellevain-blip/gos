@@ -33,6 +33,8 @@ jobs:
           $detector = Select-String -Path .\windows\GOS-Setup.ps1 -Pattern '^function Get-GosBootEntryGuids\s*\{'
           if (@($detector).Count -ne 1) { throw "Le detecteur unifie des entrees GOS est absent ou duplique." }
           if (Select-String -Path .\windows\GOS-Setup.ps1 -Pattern 'Get-GosBootEntryGuid\s*\(') { throw "Ancienne fonction de detection obsolete encore presente." }
+          $lastLine = (Get-Content .\windows\GOS-Setup.ps1 | Select-Object -Last 1).Trim()
+          if ($lastLine -ne '}') { throw "Le script contient du texte residuel apres sa fenetre principale." }
 
       - name: Compiler GOS Setup en EXE
         shell: pwsh
