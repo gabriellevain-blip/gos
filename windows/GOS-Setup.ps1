@@ -264,7 +264,34 @@ function Remove-GosBoot {
 
     Run-External 'bcdedit.exe' @('/displayorder', $guid, '/remove')
     Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
-    [System.Windows.Forms.MessageBox]::Show('L-entree de demarrage Live a ete retiree.', 'GOS Setup') | Out-Null
+
+    $mountedForCleanup = $false
+    try {
+        if (-not (Get-PSDrive -Name 'S' -ErrorAction SilentlyContinue)) {
+            Run-External 'mountvol.exe' @('S:', '/S')
+            $mountedForCleanup = $true
+        }
+        $gosDirectory = 'S:\EFI\GOS'
+        foreach ($file in @('shimx64.efi', 'grubx64.efi', 'GOSBOOT.EFI')) {
+            $path = Join-Path $gosDirectory $file
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+        }
+        if ((Test-Path -LiteralPath $gosDirectory) -and
+            (Get-ChildItem -LiteralPath $gosDirectory -Force | Measure-Object).Count -eq 0) {
+            Remove-Item -LiteralPath $gosDirectory -Force
+        }
+
+        $debianDirectory = 'S:\EFI\debian'
+        $gosConfig = Join-Path $debianDirectory 'grub.cfg'
+        if (Test-Path -LiteralPath $gosConfig) { Remove-Item -LiteralPath $gosConfig -Force }
+        if ((Test-Path -LiteralPath $debianDirectory) -and
+            (Get-ChildItem -LiteralPath $debianDirectory -Force | Measure-Object).Count -eq 0) {
+            Remove-Item -LiteralPath $debianDirectory -Force
+        }
+    } finally {
+        if ($mountedForCleanup) { & mountvol.exe 'S:' /D | Out-Null }
+    }
+    [System.Windows.Forms.MessageBox]::Show('L-entree de demarrage Live et les fichiers GOS associes ont ete retires.', 'GOS Setup') | Out-Null
 }
 
 # Journal local pour que toute erreur reste visible et exploitable.
