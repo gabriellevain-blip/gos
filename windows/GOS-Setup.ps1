@@ -267,7 +267,7 @@ initrd (gosiso)/live/initrd.img
     } finally {
         Dismount-DiskImage -ImagePath $IsoPath -ErrorAction SilentlyContinue
         if ($assignedByGos -and $efiPartition) {
-            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($script:EspLetter + '\\') -ErrorAction SilentlyContinue
+            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($script:EspLetter + '\') -ErrorAction SilentlyContinue
         }
         if ($createdGuid) {
             # L-entree est conservee uniquement si toute sa configuration a reussi.
