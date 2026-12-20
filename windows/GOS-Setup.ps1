@@ -10,7 +10,7 @@ $ReleaseTag = 'gos-installer-test'
 $OwnerRepo = 'gabriellevain-blip/gos'
 $WorkDir = Join-Path $env:SystemDrive 'GOS-Setup'
 $IsoPath = Join-Path $env:SystemDrive 'GOS-V1-amd64.iso'
-$EspLetter = 'Z:'
+$script:EspLetter = $null
 
 function Show-Error([string]$Message) {
     [System.Windows.Forms.MessageBox]::Show($Message, 'GOS Setup', 'OK', 'Error') | Out-Null
@@ -72,9 +72,6 @@ function Test-Compatibility {
     }
     if (($bootEntries -join [Environment]::NewLine) -match '(?im)^description\s+GOS\s*$') {
         throw 'Une entree GOS existe deja dans le menu. Utilise  Retirer l-entree Live  avant de recommencer.'
-    }
-    if (Get-PSDrive -Name Z -ErrorAction SilentlyContinue) {
-        throw 'La lettre Z: est deja utilisee. Libere-la puis relance GOS Setup.'
     }
 }
 
@@ -157,6 +154,20 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
             throw 'Cette ISO ne contient pas les chargeurs UEFI signes attendus. Aucun changement effectue.'
         }
 
+        # Choisir automatiquement une lettre libre pour la partition EFI.
+        $usedLetters = @(
+            Get-Volume -ErrorAction Stop |
+                Where-Object { $_.DriveLetter } |
+                ForEach-Object { ([string]$_.DriveLetter).ToUpperInvariant() }
+        )
+        $usedLetters += @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
+        $freeLetter = @('Z','Y','X','W','V','U','T','S','R','Q','P','O','N','M','L','K','J','I','H','G','F','E','D') |
+            Where-Object { $_ -notin $usedLetters } |
+            Select-Object -First 1
+        if (-not $freeLetter) {
+            throw 'Aucune lettre libre pour acceder temporairement a la partition de demarrage. Aucun changement effectue.'
+        }
+        $script:EspLetter = $freeLetter + ':'
         Run-External 'mountvol.exe' @($EspLetter, '/S')
         $espMounted = $true
 
