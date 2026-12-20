@@ -1,5 +1,5 @@
 # GOS Setup — programme de préparation Windows de test.
-# Télécharge et vérifie l'ISO GOS, puis ajoute une entrée UEFI temporaire.
+# Télécharge et vérifie l’ISO GOS, puis ajoute une entrée UEFI temporaire.
 # Cette étape ne partitionne, ne réduit et ne formate jamais le disque Windows.
 
 $ErrorActionPreference = 'Stop'
