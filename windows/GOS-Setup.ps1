@@ -246,8 +246,11 @@ initrd (gosiso)/live/initrd.img
         try {
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'device', "partition=$EspLetter")
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\shimx64.efi')
-            Run-External 'bcdedit.exe' @('/displayorder', $createdGuid, '/addlast')
-            Run-External 'bcdedit.exe' @('/timeout', '10')
+            # Enregistrer GOS dans le menu du microprogramme UEFI, pas dans
+            # le menu interne de Windows Boot Manager. Celui-ci ne sait pas
+            # correctement chainloader shim Linux sur certaines machines
+            # (erreur 0xc000007b). Le firmware lance shim directement.
+            Run-External 'bcdedit.exe' @('/set', '{fwbootmgr}', 'displayorder', $createdGuid, '/addlast')
         } catch {
             & bcdedit.exe /delete $createdGuid /cleanup | Out-Null
             $createdGuid = $null
@@ -353,9 +356,8 @@ function Remove-GosBoot {
             throw 'L-entree GOS a change. Aucune suppression effectuee.'
         }
 
-        # Supprimer l'entree elle-meme en premier. La retirer de l'ordre
-        # d'affichage est secondaire et peut echouer si elle n'y figure deja plus.
-        & bcdedit.exe /displayorder $guid /remove 2>&1 | Out-Null
+        # Retirer GOS de l'ordre du firmware UEFI (et non de celui de Windows).
+        & bcdedit.exe /set '{fwbootmgr}' displayorder $guid /remove 2>&1 | Out-Null
         Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
 
         $gosDirectory = Join-Path $cleanupLetter 'EFI\GOS'
