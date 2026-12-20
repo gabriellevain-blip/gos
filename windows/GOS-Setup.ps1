@@ -243,9 +243,24 @@ function Remove-GosBoot {
     [System.Windows.Forms.MessageBox]::Show('L-entree de demarrage Live a ete retiree.', 'GOS Setup') | Out-Null
 }
 
+# Journal local pour que toute erreur reste visible et exploitable.
+$LogPath = Join-Path $env:TEMP 'GOS-Setup.log'
+try {
+    "[$(Get-Date -Format o)] Demarrage GOS Setup" | Set-Content -LiteralPath $LogPath -Encoding UTF8
+} catch {}
+
 if (-not (Test-Admin)) {
-    $elevatedArguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
-    Start-Process powershell.exe -Verb RunAs -ArgumentList $elevatedArguments
+    try {
+        $currentExe = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        if ([IO.Path]::GetExtension($currentExe) -ieq '.exe') {
+            Start-Process -FilePath $currentExe -Verb RunAs
+        } else {
+            $elevatedArguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
+            Start-Process powershell.exe -Verb RunAs -ArgumentList $elevatedArguments
+        }
+    } catch {
+        [System.Windows.Forms.MessageBox]::Show("GOS Setup n'a pas pu obtenir les droits administrateur." + [Environment]::NewLine + $_.Exception.Message, 'GOS Setup', 'OK', 'Error') | Out-Null
+    }
     exit
 }
 
@@ -341,7 +356,14 @@ $form.Add_Shown({
     } catch {
         $status.Text = 'Compatibilite non confirmee : ' + $_.Exception.Message
         $installButton.Enabled = $false
+        try { "[$(Get-Date -Format o)] Compatibilite : $($_.Exception.ToString())" | Add-Content -LiteralPath $LogPath -Encoding UTF8 } catch {}
     }
 })
 
-[void]$form.ShowDialog()
+try {
+    [void]$form.ShowDialog()
+} catch {
+    $details = $_.Exception.ToString()
+    try { "[$(Get-Date -Format o)] ERREUR FATALE : $details" | Add-Content -LiteralPath $LogPath -Encoding UTF8 } catch {}
+    [System.Windows.Forms.MessageBox]::Show("GOS Setup a rencontre une erreur :" + [Environment]::NewLine + [Environment]::NewLine + $details + [Environment]::NewLine + "Journal : " + $LogPath, 'GOS Setup - erreur', 'OK', 'Error') | Out-Null
+}
