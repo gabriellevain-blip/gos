@@ -1,1 +1,1 @@
-GOS Secure Boot build retry after shell quoting fix
+GOS Secure Boot build — automatic EFI drive letter fix
