@@ -209,20 +209,30 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
         $bootFileCopied = $true
 
         New-Item -ItemType Directory -Force -Path $debianConfigDirectory | Out-Null
+        # GRUB doit afficher son propre menu et lancer le noyau avec boot.
+        # Windows est lance directement depuis son chargeur EFI signe.
         $gosGrubConfig = @'
 set timeout=10
 set default=0
 
-search --no-floppy --file --set=gosdisk /GOS-V1-amd64.iso
-if [ -z "$gosdisk" ]; then
-    echo "ISO GOS introuvable sur le disque Windows."
-    sleep 8
-    reboot
-fi
+menuentry "GOS - Demarrer le systeme" {
+    search --no-floppy --file --set=gosdisk /GOS-V1-amd64.iso
+    if [ -z "$gosdisk" ]; then
+        echo "ISO GOS introuvable sur le disque Windows."
+        sleep 8
+    else
+        loopback gosiso ($gosdisk)/GOS-V1-amd64.iso
+        linux (gosiso)/live/vmlinuz boot=live components findiso=/GOS-V1-amd64.iso quiet splash persistence
+        initrd (gosiso)/live/initrd.img
+        boot
+    fi
+}
 
-loopback gosiso ($gosdisk)/GOS-V1-amd64.iso
-linux (gosiso)/live/vmlinuz boot=live components findiso=/GOS-V1-amd64.iso quiet splash persistence
-initrd (gosiso)/live/initrd.img
+menuentry "Windows" {
+    search --no-floppy --file --set=esp /EFI/Microsoft/Boot/bootmgfw.efi
+    chainloader ($esp)/EFI/Microsoft/Boot/bootmgfw.efi
+    boot
+}
 '@
         Set-Content -LiteralPath (Join-Path $debianConfigDirectory 'grub.cfg') -Value $gosGrubConfig -Encoding ASCII
 
@@ -243,12 +253,11 @@ initrd (gosiso)/live/initrd.img
         try {
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'device', "partition=$EspLetter")
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\shimx64.efi')
-            # Afficher explicitement le menu Windows Boot Manager.
-            # L'entree UEFI firmware seule n'etait pas presente au redemarrage
-            # sur le Lenovo de test : Windows demarrait directement.
-            Run-External 'bcdedit.exe' @('/set', '{bootmgr}', 'displaybootmenu', 'yes')
-            Run-External 'bcdedit.exe' @('/displayorder', $createdGuid, '/addlast')
-            Run-External 'bcdedit.exe' @('/timeout', '10')
+            # Ne jamais demander a Windows Boot Manager de charger shim Linux :
+            # c'est ce chainage qui provoque 0xc000007b. L'UEFI lance shim directement.
+            # GOS passe en premier ; GRUB propose ensuite GOS ou Windows.
+            Run-External 'bcdedit.exe' @('/set', '{fwbootmgr}', 'displayorder', $createdGuid, '/addfirst')
+            Run-External 'bcdedit.exe' @('/set', '{fwbootmgr}', 'timeout', '10')
         } catch {
             & bcdedit.exe /delete $createdGuid /cleanup | Out-Null
             $createdGuid = $null
@@ -260,8 +269,8 @@ initrd (gosiso)/live/initrd.img
         $ProgressBar.Value = 100
 
         [System.Windows.Forms.MessageBox]::Show(
-            "GOS a ete ajoute au menu de demarrage." + [Environment]::NewLine + [Environment]::NewLine +
-            "Au redemarrage, choisis GOS. Une fois sur le bureau GOS, clique sur  Installer GOS  pour lancer l-installation." + [Environment]::NewLine + [Environment]::NewLine +
+            "GOS a ete ajoute au demarrage UEFI. Le menu GRUB proposera GOS et Windows." + [Environment]::NewLine + [Environment]::NewLine +
+            "Au redemarrage, le firmware lancera GOS. Dans le menu GRUB, choisis GOS ou Windows. Une fois sur le bureau GOS, clique sur Installer GOS pour lancer l-installation." + [Environment]::NewLine + [Environment]::NewLine +
             "Aucune partition Windows n-a ete redimensionnee ni formatee.",
             'GOS Setup - pret', 'OK', 'Information'
         ) | Out-Null
@@ -437,7 +446,7 @@ $title.Size = New-Object Drawing.Size(550, 42)
 $form.Controls.Add($title)
 
 $description = New-Object Windows.Forms.Label
-$description.Text = 'GOS Setup verifie le PC, telecharge GOS et ajoute son demarrage au menu Windows. Cette etape ne modifie aucune partition.'
+$description.Text = 'GOS Setup verifie le PC, telecharge GOS et ajoute son demarrage au menu UEFI. GRUB proposera GOS ou Windows. Aucune partition n-est modifiee.'
 $description.Location = New-Object Drawing.Point(30, 82)
 $description.Size = New-Object Drawing.Size(540, 70)
 $form.Controls.Add($description)
