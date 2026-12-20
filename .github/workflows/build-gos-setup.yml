@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "windows/GOS-Setup.ps1"
+      - ".github/workflows/build-gos-setup.yml"
 
 permissions:
   contents: write
