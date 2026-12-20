@@ -40,8 +40,8 @@ function Test-Compatibility {
     } catch {
         throw 'Impossible de verifier Secure Boot. Aucun changement effectue.'
     }
-    if ($secureBoot) {
-        throw 'Secure Boot est active. Le chargeur GOS de test n-est pas signe. Aucun changement effectue.'
+    if (-not $secureBoot) {
+        # Secure Boot peut etre active ou non ; l'ISO embarque une chaine Debian signee.
     }
 
     $systemDriveLetter = ($env:SystemDrive).TrimEnd(':')
@@ -152,9 +152,11 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
             throw 'Impossible de lire le contenu de l-ISO.'
         }
 
-        $bootSource = "$($volume.DriveLetter):\EFI\GOS\GOSBOOT.EFI"
-        if (-not (Test-Path -LiteralPath $bootSource)) {
-            throw 'Cette ISO ne contient pas le chargeur UEFI GOS attendu.'
+        $bootSource = "$($volume.DriveLetter):\EFI\GOS"
+        foreach ($requiredFile in @('shimx64.efi', 'grubx64.efi', 'grub.cfg')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $bootSource $requiredFile))) {
+                throw "Cette ISO ne contient pas le fichier de demarrage signe attendu : $requiredFile"
+            }
         }
 
         Run-External 'mountvol.exe' @($EspLetter, '/S')
@@ -162,7 +164,9 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
 
         $targetDirectory = Join-Path $EspLetter 'EFI\GOS'
         New-Item -ItemType Directory -Force -Path $targetDirectory | Out-Null
-        Copy-Item -LiteralPath $bootSource -Destination (Join-Path $targetDirectory 'GOSBOOT.EFI') -Force
+        Copy-Item -LiteralPath (Join-Path $bootSource 'shimx64.efi') -Destination (Join-Path $targetDirectory 'shimx64.efi') -Force
+        Copy-Item -LiteralPath (Join-Path $bootSource 'grubx64.efi') -Destination (Join-Path $targetDirectory 'grubx64.efi') -Force
+        Copy-Item -LiteralPath (Join-Path $bootSource 'grub.cfg') -Destination (Join-Path $targetDirectory 'grub.cfg') -Force
         $bootFileCopied = $true
 
         $backupPath = Join-Path $WorkDir ("GOS-BCD-backup-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bcd')
@@ -181,7 +185,7 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
 
         try {
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'device', "partition=$EspLetter")
-            Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\GOSBOOT.EFI')
+            Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\shimx64.efi')
             Run-External 'bcdedit.exe' @('/displayorder', $createdGuid, '/addlast')
             Run-External 'bcdedit.exe' @('/timeout', '10')
         } catch {
@@ -271,7 +275,7 @@ $description.Size = New-Object Drawing.Size(540, 70)
 $form.Controls.Add($description)
 
 $warning = New-Object Windows.Forms.Label
-$warning.Text = 'Version de test : UEFI requis. Si Secure Boot est active, le programme s-arrete : ne le desactive pas pour ce test. BitLocker ne doit pas proteger le disque systeme. Ne lance ce test que sur le Lenovo de test.'
+$warning.Text = 'Version de test : UEFI requis. Le demarrage Secure Boot utilise les fichiers signes Debian. BitLocker ne doit pas proteger le disque systeme. Ne lance ce test que sur le Lenovo de test.'
 $warning.Location = New-Object Drawing.Point(30, 165)
 $warning.Size = New-Object Drawing.Size(540, 85)
 $warning.ForeColor = [Drawing.Color]::FromArgb(255, 205, 120)
