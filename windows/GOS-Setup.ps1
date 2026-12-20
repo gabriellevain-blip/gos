@@ -40,9 +40,7 @@ function Test-Compatibility {
     } catch {
         throw 'Impossible de verifier Secure Boot. Aucun changement effectue.'
     }
-    if ($secureBoot) {
-        throw 'Secure Boot est active. Le chargeur GOS de test n-est pas signe. Aucun changement effectue.'
-    }
+
 
     $systemDriveLetter = ($env:SystemDrive).TrimEnd(':')
     $systemPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
@@ -152,18 +150,44 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
             throw 'Impossible de lire le contenu de l-ISO.'
         }
 
-        $bootSource = "$($volume.DriveLetter):\EFI\GOS\GOSBOOT.EFI"
-        if (-not (Test-Path -LiteralPath $bootSource)) {
-            throw 'Cette ISO ne contient pas le chargeur UEFI GOS attendu.'
+        $isoBootDirectory = "$($volume.DriveLetter):\EFI\BOOT"
+        $shimSource = Join-Path $isoBootDirectory 'BOOTX64.EFI'
+        $grubSource = Join-Path $isoBootDirectory 'GRUBX64.EFI'
+        if (-not (Test-Path -LiteralPath $shimSource) -or -not (Test-Path -LiteralPath $grubSource)) {
+            throw 'Cette ISO ne contient pas les chargeurs UEFI signes attendus. Aucun changement effectue.'
         }
 
         Run-External 'mountvol.exe' @($EspLetter, '/S')
         $espMounted = $true
 
+        $debianConfigDirectory = Join-Path $EspLetter 'EFI\debian'
+        if (Test-Path -LiteralPath $debianConfigDirectory) {
+            throw 'Un dossier EFI\debian existe deja sur ce PC. Par securite, GOS ne le modifiera pas.'
+        }
+
         $targetDirectory = Join-Path $EspLetter 'EFI\GOS'
         New-Item -ItemType Directory -Force -Path $targetDirectory | Out-Null
-        Copy-Item -LiteralPath $bootSource -Destination (Join-Path $targetDirectory 'GOSBOOT.EFI') -Force
+        Copy-Item -LiteralPath $shimSource -Destination (Join-Path $targetDirectory 'shimx64.efi') -Force
+        Copy-Item -LiteralPath $grubSource -Destination (Join-Path $targetDirectory 'grubx64.efi') -Force
         $bootFileCopied = $true
+
+        New-Item -ItemType Directory -Force -Path $debianConfigDirectory | Out-Null
+        $gosGrubConfig = @'
+set timeout=10
+set default=0
+
+search --no-floppy --file --set=gosdisk /GOS-V1-amd64.iso
+if [ -z "$gosdisk" ]; then
+    echo "ISO GOS introuvable sur le disque Windows."
+    sleep 8
+    reboot
+fi
+
+loopback gosiso ($gosdisk)/GOS-V1-amd64.iso
+linux (gosiso)/live/vmlinuz boot=live components findiso=/GOS-V1-amd64.iso quiet splash persistence
+initrd (gosiso)/live/initrd.img
+'@
+        Set-Content -LiteralPath (Join-Path $debianConfigDirectory 'grub.cfg') -Value $gosGrubConfig -Encoding ASCII
 
         $backupPath = Join-Path $WorkDir ("GOS-BCD-backup-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bcd')
         Run-External 'bcdedit.exe' @('/export', $backupPath)
@@ -286,7 +310,7 @@ $description.Size = New-Object Drawing.Size(540, 70)
 $form.Controls.Add($description)
 
 $warning = New-Object Windows.Forms.Label
-$warning.Text = 'Version de test : UEFI requis. Si Secure Boot est active, le programme s-arrete : ne le desactive pas pour ce test. BitLocker ne doit pas proteger le disque systeme. Ne lance ce test que sur le Lenovo de test.'
+$warning.Text = 'Version de test : UEFI requis. Secure Boot reste active : GOS utilise un demarrage UEFI signe. BitLocker ne doit pas proteger le disque systeme. Ne lance ce test que sur le Lenovo de test.'
 $warning.Location = New-Object Drawing.Point(30, 165)
 $warning.Size = New-Object Drawing.Size(540, 85)
 $warning.ForeColor = [Drawing.Color]::FromArgb(255, 205, 120)
@@ -319,7 +343,7 @@ $installButton.Add_Click({
         Test-Compatibility
 
         $answer = [Windows.Forms.MessageBox]::Show(
-            'GOS Setup va telecharger environ 2,3 Go puis ajouter une entree au demarrage UEFI. Il ne reduit et ne formate aucune partition. Continuer ?',
+            'GOS Setup va telecharger environ 2,3 Go puis ajouter une entree UEFI signee au demarrage. Il ne reduit et ne formate aucune partition. Continuer ?',
             'Confirmer la preparation', 'YesNo', 'Warning'
         )
         if ($answer -ne 'Yes') {
