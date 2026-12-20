@@ -166,32 +166,39 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
             throw 'Cette ISO ne contient pas les chargeurs UEFI signes attendus. Aucun changement effectue.'
         }
 
-        # Choisir automatiquement une lettre libre pour la partition EFI.
-        $usedLetters = @(
-            Get-Volume -ErrorAction Stop |
-                Where-Object { $_.DriveLetter } |
-                ForEach-Object { ([string]$_.DriveLetter).ToUpperInvariant() }
-        )
-        $usedLetters += @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
-        $freeLetter = @('Z','Y','X','W','V','U','T','S','R','Q','P','O','N','M','L','K','J','I','H','G','F','E','D') |
-            Where-Object { $_ -notin $usedLetters } |
-            Select-Object -First 1
-        if (-not $freeLetter) {
-            throw 'Aucune lettre libre pour acceder temporairement a la partition de demarrage. Aucun changement effectue.'
+        # Identifier la partition EFI du disque qui contient Windows.
+        $windowsPartition = Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(':') -ErrorAction Stop
+        $efiPartitions = @(Get-Partition -DiskNumber $windowsPartition.DiskNumber -ErrorAction Stop |
+            Where-Object { $_.GptType -eq '{C12A7328-F81F-11D2-BA4B-00A0C93EC93B}' })
+        if ($efiPartitions.Count -ne 1) {
+            throw "Impossible d'identifier une partition EFI unique sur le disque Windows. Aucun changement effectue."
         }
-        $script:EspLetter = $freeLetter + ':'
-        $mountOutput = & "$env:SystemRoot\System32\mountvol.exe" $EspLetter /S 2>&1
-        $mountExitCode = $LASTEXITCODE
-        if ($mountExitCode -ne 0) {
-            $mountDetail = ($mountOutput | Out-String).Trim()
-            if (-not $mountDetail) { $mountDetail = "code $mountExitCode" }
-            throw "Windows n'a pas pu monter la partition EFI sur $EspLetter. $mountDetail"
+        $efiPartition = $efiPartitions[0]
+        $assignedByGos = $false
+
+        if ($efiPartition.DriveLetter) {
+            $script:EspLetter = ([string]$efiPartition.DriveLetter) + ':'
+        } else {
+            $usedLetters = @(
+                Get-Volume -ErrorAction Stop |
+                    Where-Object { $_.DriveLetter } |
+                    ForEach-Object { ([string]$_.DriveLetter).ToUpperInvariant() }
+            )
+            $usedLetters += @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
+            $freeLetter = @('Z','Y','X','W','V','U','T','S','R','Q','P','O','N','M','L','K','J','I','H','G','F','E','D') |
+                Where-Object { $_ -notin $usedLetters } |
+                Select-Object -First 1
+            if (-not $freeLetter) {
+                throw 'Aucune lettre libre pour acceder temporairement a la partition EFI. Aucun changement effectue.'
+            }
+            Add-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($freeLetter + ':\') -ErrorAction Stop
+            $script:EspLetter = $freeLetter + ':'
+            $assignedByGos = $true
         }
         $espMounted = $true
-        if (-not (Test-Path -LiteralPath (Join-Path $EspLetter 'EFI'))) {
-            throw "La partition EFI n'est pas accessible sur $EspLetter apres le montage."
+        if (-not (Test-Path -LiteralPath (Join-Path $script:EspLetter 'EFI'))) {
+            throw "La partition EFI identifiee n'est pas accessible sur $script:EspLetter."
         }
-
         $debianConfigDirectory = Join-Path $EspLetter 'EFI\debian'
         if (Test-Path -LiteralPath $debianConfigDirectory) {
             throw 'Un dossier EFI\debian existe deja sur ce PC. Par securite, GOS ne le modifiera pas.'
@@ -258,8 +265,8 @@ initrd (gosiso)/live/initrd.img
         ) | Out-Null
     } finally {
         Dismount-DiskImage -ImagePath $IsoPath -ErrorAction SilentlyContinue
-        if ($espMounted) {
-            & "$env:SystemRoot\System32\mountvol.exe" $EspLetter /D 2>&1 | Out-Null
+        if ($assignedByGos -and $efiPartition) {
+            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($script:EspLetter + '\\') -ErrorAction SilentlyContinue
         }
         if ($createdGuid) {
             # L-entree est conservee uniquement si toute sa configuration a reussi.
