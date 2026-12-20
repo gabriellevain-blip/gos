@@ -31,16 +31,17 @@ jobs:
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 live-build debootstrap debian-archive-keyring \
                 squashfs-tools xorriso isolinux syslinux-common \
-                grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ca-certificates
+                grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed grub-common shim-signed sbsigntool mtools dosfstools ca-certificates
 
               mkdir -p config/includes.binary/EFI/GOS
-              grub-mkstandalone \
-                --format=x86_64-efi \
-                --modules="part_gpt part_msdos ntfs fat iso9660 loopback search search_fs_file linux normal" \
-                --locales="" --fonts="" \
-                --output=config/includes.binary/EFI/GOS/GOSBOOT.EFI \
-                "boot/grub/grub.cfg=windows/grub.cfg"
-              test -s config/includes.binary/EFI/GOS/GOSBOOT.EFI
+              install -m 0644 /usr/lib/shim/shimx64.efi.signed config/includes.binary/EFI/GOS/shimx64.efi
+              install -m 0644 /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed config/includes.binary/EFI/GOS/grubx64.efi
+              install -m 0644 windows/grub.cfg config/includes.binary/EFI/GOS/grub.cfg
+              sbverify --list config/includes.binary/EFI/GOS/shimx64.efi
+              sbverify --list config/includes.binary/EFI/GOS/grubx64.efi
+              test -s config/includes.binary/EFI/GOS/shimx64.efi
+              test -s config/includes.binary/EFI/GOS/grubx64.efi
+              test -s config/includes.binary/EFI/GOS/grub.cfg
 
               chmod +x config/includes.chroot/usr/local/bin/gos
               chmod +x config/includes.chroot/usr/local/bin/gos-installer
@@ -60,7 +61,9 @@ jobs:
               mkdir -p output
               find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
               test -s output/GOS-V1-amd64.iso
-              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/GOS | grep -q GOSBOOT.EFI
+              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/GOS | grep -q shimx64.efi
+              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/GOS | grep -q grubx64.efi
+              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/GOS | grep -q grub.cfg
             '
 
       - name: Publier l'ISO en artefact
