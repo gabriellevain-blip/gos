@@ -1,1 +1,1 @@
-GOS Secure Boot signed bootloader build
+GOS Secure Boot signed EFI loaders included in ISO root
