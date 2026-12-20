@@ -5,6 +5,10 @@ live-config-systemd
 # Installateur et diagnostic matériel (outils de détection en lecture seule)
 calamares
 calamares-settings-debian
+# Chargeurs UEFI signes pour Secure Boot, y compris apres installation
+shim-signed
+grub-efi-amd64
+grub-efi-amd64-signed
 parted
 os-prober
 efibootmgr
