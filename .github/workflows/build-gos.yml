@@ -33,15 +33,6 @@ jobs:
                 squashfs-tools xorriso isolinux syslinux-common \
                 grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ca-certificates
 
-              mkdir -p config/includes.binary/EFI/GOS
-              grub-mkstandalone \
-                --format=x86_64-efi \
-                --modules="part_gpt part_msdos ntfs fat iso9660 loopback search search_fs_file linux normal" \
-                --locales="" --fonts="" \
-                --output=config/includes.binary/EFI/GOS/GOSBOOT.EFI \
-                "boot/grub/grub.cfg=windows/grub.cfg"
-              test -s config/includes.binary/EFI/GOS/GOSBOOT.EFI
-
               chmod +x config/includes.chroot/usr/local/bin/gos
               chmod +x config/includes.chroot/usr/local/bin/gos-installer
               find config/hooks/normal -type f -name "*.hook.chroot" -exec chmod +x {} +
@@ -52,6 +43,8 @@ jobs:
                 --binary-images iso-hybrid \
                 --archive-areas "main contrib non-free non-free-firmware" \
                 --debian-installer false \
+                --bootloaders grub-efi \
+                --uefi-secure-boot enable \
                 --linux-flavours amd64 \
                 --bootappend-live "boot=live components quiet splash persistence"
 
@@ -60,7 +53,9 @@ jobs:
               mkdir -p output
               find . -maxdepth 1 -type f -name "*.iso" -exec cp {} output/GOS-V1-amd64.iso \;
               test -s output/GOS-V1-amd64.iso
-              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/GOS | grep -q GOSBOOT.EFI
+              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/BOOT | grep -qi BOOTX64.EFI
+              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/BOOT | grep -qi GRUBX64.EFI
+              xorriso -indev output/GOS-V1-amd64.iso -ls /EFI/debian | grep -qi grub.cfg
             '
 
       - name: Publier l'ISO en artefact
