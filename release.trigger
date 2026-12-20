@@ -1,1 +1,1 @@
-GOS Secure Boot signed bootloader build with GRUB configuration
+GOS Secure Boot build retry after shell quoting fix
