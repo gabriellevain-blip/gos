@@ -205,7 +205,7 @@ initrd (gosiso)/live/initrd.img
 
         try {
             Run-External 'bcdedit.exe' @('/set', $createdGuid, 'device', "partition=$EspLetter")
-            Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\GOSBOOT.EFI')
+            Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\shimx64.efi')
             Run-External 'bcdedit.exe' @('/displayorder', $createdGuid, '/addlast')
             Run-External 'bcdedit.exe' @('/timeout', '10')
         } catch {
