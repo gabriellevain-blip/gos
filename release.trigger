@@ -48,3 +48,5 @@ GOS installer: launch Calamares from the GOS desktop with explicit partition-cho
 GOS Setup Windows bootstrapper: build EXE, download and verify split ISO assets, UEFI compatibility checks, safe Windows boot entry and rollback UI.
 
 Final GOS Setup build: include the Windows bootstrapper, Calamares GOS branding, safe partition choice, Windows boot detection, and PolicyKit authentication agent.
+
+GOS Setup reliability fix: correct elevation relaunch for compiled EXE and show fatal errors with a local diagnostic log.
