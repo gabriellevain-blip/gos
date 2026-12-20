@@ -1,4 +1,4 @@
-name: Construire GOS Setup Windows
+name: Construire GOS Setup Windows # Rebuild après correction du retrait EFI
 
 on:
   workflow_dispatch:
