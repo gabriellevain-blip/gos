@@ -1,4 +1,4 @@
-# GOS Setup - programme de preparation Windows de test.
+# GOS Setup - programme de preparation Windows de test.`r`n# Publication verifiee : l'EXE est controle dans la release avant validation.
 # Telecharge et verifie l-ISO GOS, puis ajoute une entree UEFI temporaire.
 # Cette etape ne partitionne, ne reduit et ne formate jamais le disque Windows.
 
