@@ -117,6 +117,14 @@ function Prepare-GosVM($ProgressBar, $StatusLabel) {
     [System.Windows.Forms.Application]::DoEvents()
     Install-GosCommands
 
+    $StatusLabel.Text = 'Installation de QEMU (necessaire au lancement automatique)...'
+    [System.Windows.Forms.Application]::DoEvents()
+    Invoke-GosControl 'install'
+
+    $StatusLabel.Text = 'Configuration du demarrage automatique...'
+    [System.Windows.Forms.Application]::DoEvents()
+    if ($AutoStartCheck.Checked) { Invoke-GosControl 'autostart-on' } else { Invoke-GosControl 'autostart-off' }
+
     $StatusLabel.Text = 'GOS est pret a etre lance dans une fenetre Windows.'
     $ProgressBar.Style = 'Continuous'
     $ProgressBar.Value = 100
@@ -124,10 +132,22 @@ function Prepare-GosVM($ProgressBar, $StatusLabel) {
         "GOS est pret. Tu peux utiliser les commandes :" + [Environment]::NewLine + [Environment]::NewLine +
         "gos on     : ouvrir GOS dans une fenetre" + [Environment]::NewLine +
         "gos off    : fermer GOS" + [Environment]::NewLine +
-        "gos status : verifier son etat" + [Environment]::NewLine + [Environment]::NewLine +
-        "Le premier lancement installe QEMU une seule fois. Aucun redemarrage de Windows, aucune modification du menu de demarrage et aucun acces aux disques Windows depuis GOS.",
+        "gos status : verifier son etat" + [Environment]::NewLine +
+        "gos autostart-off : desactiver le lancement automatique" + [Environment]::NewLine +
+        "gos autostart-on : le reactiver" + [Environment]::NewLine + [Environment]::NewLine +
+        "QEMU est installe pendant cette preparation. GOS se lancera automatiquement a l'ouverture de ta session Windows si l'option est cochee. Aucun redemarrage de Windows, aucune modification du menu de demarrage et aucun acces aux disques Windows depuis GOS.",
         'GOS Setup - pret', 'OK', 'Information'
     ) | Out-Null
+}
+
+function Invoke-GosControl([string]$Action) {
+    $controlPath = Join-Path (Join-Path $env:ProgramFiles 'GOS') 'GOS-Control.ps1'
+    $powershell = Join-Path $PSHOME 'powershell.exe'
+    $arguments = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $controlPath + '"'),$Action)
+    $process = Start-Process -FilePath $powershell -ArgumentList $arguments -Wait -PassThru -NoNewWindow
+    if ($process.ExitCode -ne 0) {
+        throw "La configuration GOS ($Action) a echoue (code $($process.ExitCode))."
+    }
 }
 
 function Install-GosCommands {
@@ -179,7 +199,7 @@ if (-not (Test-Admin)) {
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'GOS Setup - lancement sans redemarrage'
-$form.Size = New-Object System.Drawing.Size(620, 420)
+$form.Size = New-Object System.Drawing.Size(620, 450)
 $form.StartPosition = 'CenterScreen'
 $form.BackColor = [Drawing.Color]::FromArgb(16, 24, 39)
 $form.ForeColor = [Drawing.Color]::White
@@ -201,26 +221,34 @@ $form.Controls.Add($description)
 $warning = New-Object Windows.Forms.Label
 $warning.Text = 'GOS fonctionne en session Live virtuelle. La session est temporaire ; aucun disque Windows n-est partage avec GOS. Le premier lancement installe QEMU une seule fois.'
 $warning.Location = New-Object Drawing.Point(30, 165)
-$warning.Size = New-Object Drawing.Size(540, 85)
+$warning.Size = New-Object Drawing.Size(540, 70)
 $warning.ForeColor = [Drawing.Color]::FromArgb(255, 205, 120)
 $form.Controls.Add($warning)
 
+$AutoStartCheck = New-Object Windows.Forms.CheckBox
+$AutoStartCheck.Text = 'Lancer GOS automatiquement a l ouverture de ma session Windows'
+$AutoStartCheck.Location = New-Object Drawing.Point(30, 245)
+$AutoStartCheck.Size = New-Object Drawing.Size(540, 28)
+$AutoStartCheck.Checked = $true
+$AutoStartCheck.ForeColor = [Drawing.Color]::White
+$form.Controls.Add($AutoStartCheck)
+
 $progress = New-Object Windows.Forms.ProgressBar
-$progress.Location = New-Object Drawing.Point(30, 265)
+$progress.Location = New-Object Drawing.Point(30, 285)
 $progress.Size = New-Object Drawing.Size(540, 20)
 $progress.Style = 'Marquee'
 $form.Controls.Add($progress)
 
 $status = New-Object Windows.Forms.Label
 $status.Text = 'Pret a preparer GOS sans redemarrer Windows.'
-$status.Location = New-Object Drawing.Point(30, 292)
+$status.Location = New-Object Drawing.Point(30, 312)
 $status.Size = New-Object Drawing.Size(540, 30)
 $form.Controls.Add($status)
 
 $installButton = New-Object Windows.Forms.Button
 $installButton.Text = 'Preparer GOS (sans redemarrage)'
-$installButton.Location = New-Object Drawing.Point(285, 335)
-$installButton.Size = New-Object Drawing.Size(180, 34)
+$installButton.Location = New-Object Drawing.Point(285, 365)
+$installButton.Size = New-Object Drawing.Size(250, 34)
 $installButton.BackColor = [Drawing.Color]::FromArgb(67, 136, 237)
 $installButton.ForeColor = [Drawing.Color]::White
 $installButton.FlatStyle = 'Flat'
@@ -232,7 +260,7 @@ $installButton.Add_Click({
         Test-Compatibility
 
         $answer = [Windows.Forms.MessageBox]::Show(
-            'GOS Setup va telecharger environ 2,3 Go et installer les commandes gos on, gos off et gos status. Aucun changement de partition ou de demarrage Windows ne sera effectue. Continuer ?',
+            'GOS Setup va preparer GOS, installer QEMU et configurer les commandes. Si la case est cochee, GOS se lancera a chaque ouverture de ta session Windows. Aucun changement de partition ou de demarrage Windows ne sera effectue. Continuer ?',
             'Confirmer la preparation', 'YesNo', 'Information'
         )
         if ($answer -ne 'Yes') {
