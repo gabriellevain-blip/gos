@@ -13,7 +13,8 @@ $ErrorActionPreference = 'Stop'
 $IsoPath = Join-Path $env:SystemDrive 'GOS-V1-amd64.iso'
 
 function Find-GosVm {
-    $items = @(Get-CimInstance Win32_Process -Filter "Name='qemu-system-x86_64.exe'" -ErrorAction SilentlyContinue)
+    # Selon le paquet Windows, QEMU peut utiliser le binaire console ou la variante GUI (*w.exe).
+    $items = @(Get-CimInstance Win32_Process -Filter "Name LIKE 'qemu-system-x86_64%'" -ErrorAction SilentlyContinue)
     return @($items | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('GOS-V1-amd64.iso') })
 }
 
@@ -95,7 +96,8 @@ function Start-GosVm {
         '-cdrom', $IsoPath,
         '-boot', 'menu=on,order=d',
         '-nic', 'user,model=e1000',
-        '-display', 'sdl'
+        # Laisser QEMU choisir son backend graphique Windows disponible (SDL/GTK/autre).
+        '-display', 'default'
     )
 
     $process = Start-Process -FilePath $qemu -ArgumentList $arguments -WorkingDirectory $qemuDirectory -PassThru
