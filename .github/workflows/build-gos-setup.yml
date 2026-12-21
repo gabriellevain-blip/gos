@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "windows/GOS-Setup.ps1"
+      - "windows/GOS-Control.ps1"
+      - "windows/gos.cmd"
       - ".github/workflows/build-gos-setup.yml"
 
 permissions:
@@ -54,14 +56,9 @@ jobs:
                       Directory.CreateDirectory(folder);
                       string scriptPath = Path.Combine(folder, "GOS-Setup.ps1");
 
-                      using (Stream input = Assembly.GetExecutingAssembly()
-                          .GetManifestResourceStream("GOS-Setup.ps1"))
-                      {
-                          if (input == null)
-                              throw new InvalidOperationException("Le composant GOS Setup est absent de cet executable.");
-                          using (FileStream output = new FileStream(scriptPath, FileMode.Create, FileAccess.Write, FileShare.None))
-                              input.CopyTo(output);
-                      }
+                      ExtractResource("GOS-Setup.ps1", scriptPath);
+                      ExtractResource("GOS-Control.ps1", Path.Combine(folder, "GOS-Control.ps1"));
+                      ExtractResource("gos.cmd", Path.Combine(folder, "gos.cmd"));
 
                       ProcessStartInfo start = new ProcessStartInfo();
                       start.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell\\v1.0\\powershell.exe");
@@ -83,12 +80,22 @@ jobs:
                       return 1;
                   }
               }
+
+              private static void ExtractResource(string name, string destination)
+              {
+                  using (Stream input = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+                  {
+                      if (input == null) throw new InvalidOperationException("Composant manquant : " + name);
+                      using (FileStream output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+                          input.CopyTo(output);
+                  }
+              }
           }
           '@ | Set-Content -Path output\GOSLauncher.cs -Encoding UTF8
 
           $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           if (-not (Test-Path $csc)) { throw "Compilateur C# Windows introuvable." }
-          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /out:output\GOS-Setup.exe /reference:System.dll /reference:System.Windows.Forms.dll /resource:windows\GOS-Setup.ps1,GOS-Setup.ps1 output\GOSLauncher.cs
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /out:output\GOS-Setup.exe /reference:System.dll /reference:System.Windows.Forms.dll /resource:windows\GOS-Setup.ps1,GOS-Setup.ps1 /resource:windows\GOS-Control.ps1,GOS-Control.ps1 /resource:windows\gos.cmd,gos.cmd output\GOSLauncher.cs
           if ($LASTEXITCODE -ne 0) { throw "Compilation du lanceur EXE echouee." }
           if ((Get-Item output\GOS-Setup.exe).Length -lt 10000) { throw "L'EXE produit est anormalement petit." }
           Copy-Item windows\GOS-Setup.ps1 output\GOS-Setup.ps1
@@ -133,8 +140,8 @@ jobs:
             output/GOS-Setup.exe
             output/GOS-Setup-Windows.zip
           body: |
-            GOS Setup Windows : executable natif lanceur (sans PS2EXE) et paquet ZIP de secours.
-            L'EXE n'est pas signe par un certificat commercial ; aucune detection Defender ne doit etre ignoree.
+            GOS Setup Windows : preparation de GOS pour lancement en machine virtuelle QEMU, sans redemarrage.
+            Installe les commandes gos on, gos off et gos status. Aucun disque Windows n'est partage avec la VM.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
