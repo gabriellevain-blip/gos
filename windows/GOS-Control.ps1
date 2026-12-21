@@ -105,8 +105,7 @@ function Start-GosVm {
         '-bios', ('"' + $firmware + '"'),
         '-cdrom', $IsoPath,
         '-boot', 'menu=on,order=d',
-        '-nic', 'user,model=e1000',
-        # Ne pas imposer -display : QEMU choisit son backend graphique Windows.
+        '-nic', 'user,model=e1000'
     )
 
     $process = Start-Process -FilePath $qemu -ArgumentList $arguments -WorkingDirectory $qemuDirectory -PassThru
