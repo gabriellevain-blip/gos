@@ -19,22 +19,32 @@ function Find-GosVm {
 }
 
 function Find-Qemu {
-    $command = Get-Command qemu-system-x86_64.exe -ErrorAction SilentlyContinue
-    if ($command) { return $command.Source }
+    # La variante "w" utilise le sous-systeme graphique Windows et evite
+    # l'ouverture d'une console noire a la place de la fenetre de la VM.
+    $commands = @('qemu-system-x86_64w.exe', 'qemu-system-x86_64.exe')
+    foreach ($name in $commands) {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) { return $command.Source }
+    }
 
     $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
-    $candidates = @(
-        (Join-Path $env:ProgramFiles 'qemu\qemu-system-x86_64.exe'),
-        (Join-Path $env:ProgramFiles 'qemu\bin\qemu-system-x86_64.exe'),
-        (Join-Path $programFilesX86 'qemu\qemu-system-x86_64.exe'),
-        (Join-Path $programFilesX86 'qemu\bin\qemu-system-x86_64.exe'),
-        'C:\Program Files\qemu\qemu-system-x86_64.exe'
-    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+    $names = @('qemu-system-x86_64w.exe', 'qemu-system-x86_64.exe')
+    $roots = @(
+        (Join-Path $env:ProgramFiles 'qemu'),
+        (Join-Path $programFilesX86 'qemu'),
+        'C:\Program Files\qemu'
+    ) | Where-Object { $_ }
 
-    if ($candidates.Count -gt 0) { return $candidates[0] }
+    foreach ($root in $roots) {
+        foreach ($name in $names) {
+            foreach ($folder in @($root, (Join-Path $root 'bin'))) {
+                $candidate = Join-Path $folder $name
+                if (Test-Path -LiteralPath $candidate) { return $candidate }
+            }
+        }
+    }
     return $null
 }
-
 function Install-Qemu {
     $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (-not $winget) {
@@ -96,8 +106,7 @@ function Start-GosVm {
         '-cdrom', $IsoPath,
         '-boot', 'menu=on,order=d',
         '-nic', 'user,model=e1000',
-        # Laisser QEMU choisir son backend graphique Windows disponible (SDL/GTK/autre).
-        '-display', 'default'
+        # Ne pas imposer -display : QEMU choisit son backend graphique Windows.
     )
 
     $process = Start-Process -FilePath $qemu -ArgumentList $arguments -WorkingDirectory $qemuDirectory -PassThru
