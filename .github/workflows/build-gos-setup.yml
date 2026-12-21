@@ -141,7 +141,7 @@ jobs:
             output/GOS-Setup-Windows.zip
           body: |
             GOS Setup Windows : preparation de GOS pour lancement en machine virtuelle QEMU, sans redemarrage.
-            Installe les commandes gos on, gos off et gos status. Aucun disque Windows n'est partage avec la VM.
+            Installe QEMU et les commandes gos on/off/status. GOS peut demarrer automatiquement a l'ouverture de session Windows. Aucun disque Windows n'est partage avec la VM.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
