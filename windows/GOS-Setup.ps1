@@ -1,6 +1,6 @@
-# GOS Setup - programme de preparation Windows de test.
-# Telecharge et verifie l-ISO GOS, puis ajoute une entree UEFI temporaire.
-# Cette etape ne partitionne, ne reduit et ne formate jamais le disque Windows.
+# GOS Setup - preparation de GOS pour lancement en machine virtuelle Windows.
+# Telecharge et verifie l-ISO, puis installe les commandes gos on/off/status.
+# Aucun redemarrage, changement de BCD ou acces aux disques de l-hote.
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
