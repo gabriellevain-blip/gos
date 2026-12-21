@@ -1,6 +1,6 @@
 # GOS-Control.ps1
-# Active ou masque l'entree GOS dans le menu de demarrage Windows.
-# Ce script ne desinstalle pas GOS et ne modifie aucune partition.
+# Lance GOS dans une machine virtuelle QEMU, sans redemarrer Windows.
+# La VM demarre uniquement sur l'ISO Live et n'accede pas aux disques de l'hote.
 
 [CmdletBinding()]
 param(
@@ -10,71 +10,116 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$IsoPath = Join-Path $env:SystemDrive 'GOS-V1-amd64.iso'
 
-function Require-Admin {
-    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Ouvre PowerShell en tant qu''administrateur puis relance la commande.'
-    }
+function Find-GosVm {
+    $items = @(Get-CimInstance Win32_Process -Filter "Name='qemu-system-x86_64.exe'" -ErrorAction SilentlyContinue)
+    return @($items | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('GOS-V1-amd64.iso') })
 }
 
-function Get-GosIdentifier {
-    $all = & bcdedit.exe /enum all /v 2>&1
-    if ($LASTEXITCODE -ne 0) { throw 'Impossible de lire le magasin de demarrage Windows.' }
+function Find-Qemu {
+    $command = Get-Command qemu-system-x86_64.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
 
-    $blocks = ($all -join "`n") -split "(?m)^\s*\r?\n"
-    foreach ($block in $blocks) {
-        if ($block -match '(?im)^description\s+GOS\s*$') {
-            if ($block -match '(?im)^identifier\s+(\{[0-9a-f-]{36}\})\s*$') {
-                return $Matches[1]
-            }
-        }
-    }
+    $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
+    $candidates = @(
+        (Join-Path $env:ProgramFiles 'qemu\qemu-system-x86_64.exe'),
+        (Join-Path $programFilesX86 'qemu\qemu-system-x86_64.exe'),
+        'C:\Program Files\qemu\qemu-system-x86_64.exe'
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+
+    if ($candidates.Count -gt 0) { return $candidates[0] }
     return $null
 }
 
-function Get-BootManagerText {
-    $text = & bcdedit.exe /enum '{bootmgr}' 2>&1
-    if ($LASTEXITCODE -ne 0) { throw 'Impossible de lire Windows Boot Manager.' }
-    return ($text -join "`n")
+function Install-Qemu {
+    $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if (-not $winget) {
+        throw 'QEMU manque et Windows ne dispose pas de winget. Installe QEMU depuis le site officiel qemu.org, puis relance gos on.'
+    }
+
+    Write-Host 'Installation initiale de QEMU (une seule fois)...'
+    $arguments = 'install --id SoftwareFreedomConservancy.QEMU -e --silent --accept-package-agreements --accept-source-agreements'
+    $installer = Start-Process -FilePath $winget.Source -ArgumentList $arguments -Verb RunAs -Wait -PassThru
+    if ($installer.ExitCode -ne 0) {
+        throw "L'installation de QEMU a echoue (code $($installer.ExitCode))."
+    }
+
+    Start-Sleep -Seconds 2
+    $path = Find-Qemu
+    if (-not $path) { throw 'QEMU a ete installe mais son executable reste introuvable. Relance gos on.' }
+    return $path
 }
 
-$guid = Get-GosIdentifier
-if (-not $guid) {
-    throw 'Aucune entree GOS trouvee. GOS doit d''abord etre installe dans le menu de demarrage.'
+function Start-GosVm {
+    $running = @(Find-GosVm)
+    if ($running.Count -gt 0) {
+        Write-Host 'GOS est deja ouvert dans sa fenetre.' -ForegroundColor Green
+        return
+    }
+
+    if (-not (Test-Path -LiteralPath $IsoPath)) {
+        throw "ISO GOS introuvable : $IsoPath. Ouvre GOS Setup et clique sur Preparer GOS."
+    }
+
+    $qemu = Find-Qemu
+    if (-not $qemu) { $qemu = Install-Qemu }
+
+    $qemuDirectory = Split-Path -Parent $qemu
+    $firmwareCandidates = @(
+        (Join-Path $qemuDirectory 'share\edk2-x86_64-code.fd'),
+        (Join-Path $qemuDirectory 'share\qemu\edk2-x86_64-code.fd'),
+        (Join-Path (Split-Path -Parent $qemuDirectory) 'share\edk2-x86_64-code.fd')
+    )
+    $firmware = $firmwareCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $firmware) {
+        throw 'Le firmware UEFI de QEMU est introuvable. Repare QEMU depuis Applications installees, puis relance gos on.'
+    }
+
+    $memoryGB = [math]::Floor(([int64](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 2) / 1GB)
+    $memoryGB = [math]::Max(2, [math]::Min(4, $memoryGB))
+    $arguments = @(
+        '-name', 'GOS',
+        '-machine', 'q35',
+        '-m', ("{0}G" -f $memoryGB),
+        '-smp', '2',
+        '-bios', $firmware,
+        '-cdrom', $IsoPath,
+        '-boot', 'menu=on,order=d',
+        '-nic', 'user,model=e1000',
+        '-display', 'sdl'
+    )
+
+    $process = Start-Process -FilePath $qemu -ArgumentList $arguments -WorkingDirectory $qemuDirectory -PassThru
+    Start-Sleep -Seconds 3
+    if ($process.HasExited) {
+        throw "QEMU s'est ferme au demarrage (code $($process.ExitCode)). La fenetre GOS n'a pas pu s'ouvrir."
+    }
+    Write-Host "GOS est lance dans une fenetre. Memoire virtuelle : $memoryGB Go." -ForegroundColor Green
+    Write-Host 'Cette session Live est temporaire : aucun disque Windows n'est partage avec GOS.'
 }
 
 switch ($Action) {
     'status' {
-        $manager = Get-BootManagerText
-        if ($manager -match [regex]::Escape($guid)) {
-            Write-Host 'GOS est ACTIVE dans le menu de demarrage.' -ForegroundColor Green
+        $running = @(Find-GosVm)
+        if ($running.Count -gt 0) {
+            Write-Host 'GOS est ACTIF dans une fenetre Windows.' -ForegroundColor Green
         } else {
-            Write-Host 'GOS est DESACTIVE (masque du menu).'
+            Write-Host 'GOS est ARRETE.'
         }
-        Write-Host "Identifiant : $guid"
     }
     'on' {
-        Require-Admin
-        $manager = Get-BootManagerText
-        if ($manager -match [regex]::Escape($guid)) {
-            Write-Host 'GOS est deja active.' -ForegroundColor Green
-        } else {
-            & bcdedit.exe /displayorder $guid /addlast
-            if ($LASTEXITCODE -ne 0) { throw 'Windows n''a pas pu reactiver GOS.' }
-            Write-Host 'GOS est maintenant active dans le menu de demarrage.' -ForegroundColor Green
-        }
+        Start-GosVm
     }
     'off' {
-        Require-Admin
-        $manager = Get-BootManagerText
-        if ($manager -notmatch [regex]::Escape($guid)) {
-            Write-Host 'GOS est deja desactive.'
+        $running = @(Find-GosVm)
+        if ($running.Count -eq 0) {
+            Write-Host 'GOS est deja arrete.'
         } else {
-            & bcdedit.exe /displayorder $guid /remove
-            if ($LASTEXITCODE -ne 0) { throw 'Windows n''a pas pu masquer GOS.' }
-            Write-Host 'GOS est maintenant desactive dans le menu de demarrage.' -ForegroundColor Green
+            foreach ($vm in $running) {
+                Stop-Process -Id $vm.ProcessId -Force -ErrorAction Stop
+            }
+            Write-Host 'GOS a ete ferme.' -ForegroundColor Green
         }
     }
 }
