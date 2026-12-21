@@ -5,7 +5,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0, Mandatory=$true)]
-    [ValidateSet('on','off','status')]
+    [ValidateSet('on','off','status','install','autostart-on','autostart-off','autostart-status')]
     [string]$Action
 )
 
@@ -24,7 +24,9 @@ function Find-Qemu {
     $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
     $candidates = @(
         (Join-Path $env:ProgramFiles 'qemu\qemu-system-x86_64.exe'),
+        (Join-Path $env:ProgramFiles 'qemu\bin\qemu-system-x86_64.exe'),
         (Join-Path $programFilesX86 'qemu\qemu-system-x86_64.exe'),
+        (Join-Path $programFilesX86 'qemu\bin\qemu-system-x86_64.exe'),
         'C:\Program Files\qemu\qemu-system-x86_64.exe'
     ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
 
@@ -40,7 +42,12 @@ function Install-Qemu {
 
     Write-Host 'Installation initiale de QEMU (une seule fois)...'
     $arguments = 'install --id SoftwareFreedomConservancy.QEMU -e --silent --accept-package-agreements --accept-source-agreements'
-    $installer = Start-Process -FilePath $winget.Source -ArgumentList $arguments -Verb RunAs -Wait -PassThru
+    $isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if ($isAdmin) {
+        $installer = Start-Process -FilePath $winget.Source -ArgumentList $arguments -Wait -PassThru
+    } else {
+        $installer = Start-Process -FilePath $winget.Source -ArgumentList $arguments -Verb RunAs -Wait -PassThru
+    }
     if ($installer.ExitCode -ne 0) {
         throw "L'installation de QEMU a echoue (code $($installer.ExitCode))."
     }
@@ -68,6 +75,7 @@ function Start-GosVm {
     $qemuDirectory = Split-Path -Parent $qemu
     $firmwareCandidates = @(
         (Join-Path $qemuDirectory 'share\edk2-x86_64-code.fd'),
+        (Join-Path (Split-Path -Parent $qemuDirectory) 'share\edk2-x86_64-code.fd'),
         (Join-Path $qemuDirectory 'share\qemu\edk2-x86_64-code.fd'),
         (Join-Path (Split-Path -Parent $qemuDirectory) 'share\edk2-x86_64-code.fd')
     )
@@ -99,6 +107,37 @@ function Start-GosVm {
     Write-Host 'Cette session Live est temporaire : aucun disque Windows n'est partage avec GOS.'
 }
 
+function Set-GosAutoStart([bool]$Enabled) {
+    $startupDirectory = [Environment]::GetFolderPath('Startup')
+    if ([string]::IsNullOrWhiteSpace($startupDirectory) -or -not (Test-Path -LiteralPath $startupDirectory)) {
+        throw 'Le dossier de demarrage Windows de cet utilisateur est introuvable.'
+    }
+    $shortcutPath = Join-Path $startupDirectory 'GOS.lnk'
+
+    if (-not $Enabled) {
+        if (Test-Path -LiteralPath $shortcutPath) {
+            Remove-Item -LiteralPath $shortcutPath -Force
+        }
+        Write-Host 'Le lancement automatique de GOS est desactive.'
+        return
+    }
+
+    $controlPath = Join-Path $PSScriptRoot 'GOS-Control.ps1'
+    if (-not (Test-Path -LiteralPath $controlPath)) {
+        throw "Le controleur GOS est introuvable : $controlPath"
+    }
+    $powershell = Join-Path $PSHOME 'powershell.exe'
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = $powershell
+    $shortcut.Arguments = '-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $controlPath + '" on'
+    $shortcut.WorkingDirectory = $PSScriptRoot
+    $shortcut.WindowStyle = 7
+    $shortcut.Description = 'Lancer GOS automatiquement a l ouverture de la session Windows'
+    $shortcut.Save()
+    Write-Host 'GOS demarrera automatiquement a chaque ouverture de cette session Windows.' -ForegroundColor Green
+}
+
 switch ($Action) {
     'status' {
         $running = @(Find-GosVm)
@@ -107,6 +146,8 @@ switch ($Action) {
         } else {
             Write-Host 'GOS est ARRETE.'
         }
+        $startupShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'GOS.lnk'
+        if (Test-Path -LiteralPath $startupShortcut) { Write-Host 'Demarrage automatique : ACTIVE.' -ForegroundColor Green } else { Write-Host 'Demarrage automatique : DESACTIVE.' }
     }
     'on' {
         Start-GosVm
@@ -121,5 +162,16 @@ switch ($Action) {
             }
             Write-Host 'GOS a ete ferme.' -ForegroundColor Green
         }
+    }
+    'install' {
+        if (-not (Find-Qemu)) { $null = Install-Qemu }
+        Write-Host 'QEMU est installe et pret.' -ForegroundColor Green
+    }
+    'autostart-on' { Set-GosAutoStart $true }
+    'autostart-off' { Set-GosAutoStart $false }
+    'autostart-status' {
+        $startupShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'GOS.lnk'
+        if (Test-Path -LiteralPath $startupShortcut) { Write-Host 'Demarrage automatique : ACTIVE.' -ForegroundColor Green }
+        else { Write-Host 'Demarrage automatique : DESACTIVE.' }
     }
 }
