@@ -83,7 +83,7 @@ function Start-GosVm {
         '-machine', 'q35',
         '-m', ("{0}G" -f $memoryGB),
         '-smp', '2',
-        '-bios', $firmware,
+        '-bios', ('"' + $firmware + '"'),
         '-cdrom', $IsoPath,
         '-boot', 'menu=on,order=d',
         '-nic', 'user,model=e1000',
