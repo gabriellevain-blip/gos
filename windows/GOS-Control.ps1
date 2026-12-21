@@ -104,7 +104,7 @@ function Start-GosVm {
         throw "QEMU s'est ferme au demarrage (code $($process.ExitCode)). La fenetre GOS n'a pas pu s'ouvrir."
     }
     Write-Host "GOS est lance dans une fenetre. Memoire virtuelle : $memoryGB Go." -ForegroundColor Green
-    Write-Host 'Cette session Live est temporaire : aucun disque Windows n'est partage avec GOS.'
+    Write-Host "Cette session Live est temporaire : aucun disque Windows n'est partage avec GOS."
 }
 
 function Set-GosAutoStart([bool]$Enabled) {
