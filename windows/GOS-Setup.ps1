@@ -30,45 +30,17 @@ function Test-Admin {
 }
 
 function Test-Compatibility {
-    $firmware = (Get-ComputerInfo -Property BiosFirmwareType).BiosFirmwareType
-    if ("$firmware" -notmatch 'Uefi') {
-        throw 'Ce programme de test exige un demarrage UEFI. Aucun changement effectue.'
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        throw 'GOS en machine virtuelle exige Windows 64 bits.'
     }
-
-    try {
-        $secureBoot = Confirm-SecureBootUEFI
-    } catch {
-        throw 'Impossible de verifier Secure Boot. Aucun changement effectue.'
+    $computer = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+    $ramGB = [math]::Round($computer.TotalPhysicalMemory / 1GB, 1)
+    if ($ramGB -lt 4) {
+        throw 'Il faut au moins 4 Go de memoire vive pour tester GOS dans une fenetre.'
     }
-
-
-    $systemDriveLetter = ($env:SystemDrive).TrimEnd(':')
-    $systemPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
-    $systemDisk = Get-Disk -Number $systemPartition.DiskNumber -ErrorAction Stop
-    if ($systemDisk.PartitionStyle -ne 'GPT') {
-        throw 'Le disque Windows n-est pas en GPT. Aucun changement effectue.'
-    }
-
-    $systemVolume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction Stop
-    if ([int64]$systemVolume.FreeSpace -lt 6GB) {
-        throw 'Il faut au moins 6 Go libres sur le disque Windows. Aucun changement effectue.'
-    }
-
-    if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
-        try {
-            $bitLocker = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop
-            if ($bitLocker.ProtectionStatus -eq 'On') {
-                throw 'BitLocker protege le disque Windows. Aucun changement effectue.'
-            }
-        } catch {
-            if ($_.Exception.Message -like 'BitLocker protege*') { throw }
-            throw 'Impossible de verifier BitLocker. Aucun changement effectue.'
-        }
-    }
-
-    $gosEntries = @(Get-GosBootEntryGuids)
-    if ($gosEntries.Count -gt 0) {
-        throw 'Une ancienne entree de demarrage GOS existe deja. Clique sur Retirer l-entree Live, puis recommence.'
+    $volume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction Stop
+    if ([int64]$volume.FreeSpace -lt 6GB) {
+        throw 'Il faut au moins 6 Go libres sur le disque Windows pour preparer GOS.'
     }
 }
 
@@ -99,13 +71,12 @@ function Download-Asset([string]$Name, [string]$Destination, $StatusLabel, $Prog
     }
 }
 
-function Install-GosBoot($ProgressBar, $StatusLabel) {
+function Prepare-GosVM($ProgressBar, $StatusLabel) {
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     $partA = "$IsoPath.part-aa"
     $partB = "$IsoPath.part-ab"
     $checksumPath = "$IsoPath.sha256"
 
-    # Reutiliser l'ISO existante si elle correspond au checksum publie.
     if (-not (Test-Path -LiteralPath $checksumPath)) {
         Download-Asset 'GOS-V1-amd64.iso.sha256' $checksumPath $StatusLabel $ProgressBar
     }
@@ -142,271 +113,43 @@ function Install-GosBoot($ProgressBar, $StatusLabel) {
     }
     Remove-Item -LiteralPath $partA, $partB -Force -ErrorAction SilentlyContinue
 
-    $StatusLabel.Text = 'Preparation du demarrage Windows...'
+    $StatusLabel.Text = 'Installation des commandes GOS...'
     [System.Windows.Forms.Application]::DoEvents()
+    Install-GosCommands
 
-    $image = Mount-DiskImage -ImagePath $IsoPath -PassThru
-    $espMounted = $false
-    $createdGuid = $null
-    $bootFileCopied = $false
-    $assignedByGos = $false
-    $efiPartition = $null
-
-    try {
-        $volume = $image | Get-Volume
-        if (-not $volume.DriveLetter) {
-            throw 'Impossible de lire le contenu de l-ISO.'
-        }
-
-        $isoBootDirectory = "$($volume.DriveLetter):\EFI\BOOT"
-        $shimSource = Join-Path $isoBootDirectory 'BOOTX64.EFI'
-        $grubSource = Join-Path $isoBootDirectory 'GRUBX64.EFI'
-        if (-not (Test-Path -LiteralPath $shimSource) -or -not (Test-Path -LiteralPath $grubSource)) {
-            throw 'Cette ISO ne contient pas les chargeurs UEFI signes attendus. Aucun changement effectue.'
-        }
-
-        # Identifier la partition EFI du disque qui contient Windows.
-        $systemDriveLetter = $env:SystemDrive.TrimEnd(':')
-        $windowsPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
-        $efiPartitions = @(Get-Partition -DiskNumber $windowsPartition.DiskNumber -ErrorAction Stop |
-            Where-Object { $_.GptType -eq '{C12A7328-F81F-11D2-BA4B-00A0C93EC93B}' })
-        if ($efiPartitions.Count -ne 1) {
-            throw "Impossible d'identifier une partition EFI unique sur le disque Windows. Aucun changement effectue."
-        }
-        $efiPartition = $efiPartitions[0]
-        if ($efiPartition.DriveLetter) {
-            $script:EspLetter = ([string]$efiPartition.DriveLetter) + ':'
-        } else {
-            $usedLetters = @(
-                Get-Volume -ErrorAction Stop |
-                    Where-Object { $_.DriveLetter } |
-                    ForEach-Object { ([string]$_.DriveLetter).ToUpperInvariant() }
-            )
-            $usedLetters += @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
-            $freeLetter = @('Z','Y','X','W','V','U','T','S','R','Q','P','O','N','M','L','K','J','I','H','G','F','E','D') |
-                Where-Object { $_ -notin $usedLetters } |
-                Select-Object -First 1
-            if (-not $freeLetter) {
-                throw 'Aucune lettre libre pour acceder temporairement a la partition EFI. Aucun changement effectue.'
-            }
-            Add-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($freeLetter + ':\') -ErrorAction Stop
-            $script:EspLetter = $freeLetter + ':'
-            $assignedByGos = $true
-        }
-        $espMounted = $true
-        if (-not (Test-Path -LiteralPath (Join-Path $script:EspLetter 'EFI'))) {
-            throw "La partition EFI identifiee n'est pas accessible sur $script:EspLetter."
-        }
-        $debianConfigDirectory = Join-Path $EspLetter 'EFI\debian'
-        if (Test-Path -LiteralPath $debianConfigDirectory) {
-            throw 'Un dossier EFI\debian existe deja sur ce PC. Par securite, GOS ne le modifiera pas.'
-        }
-
-        $targetDirectory = Join-Path $EspLetter 'EFI\GOS'
-        New-Item -ItemType Directory -Force -Path $targetDirectory | Out-Null
-        Copy-Item -LiteralPath $shimSource -Destination (Join-Path $targetDirectory 'shimx64.efi') -Force
-        Copy-Item -LiteralPath $grubSource -Destination (Join-Path $targetDirectory 'grubx64.efi') -Force
-        $bootFileCopied = $true
-
-        New-Item -ItemType Directory -Force -Path $debianConfigDirectory | Out-Null
-        # GRUB doit afficher son propre menu et lancer le noyau avec boot.
-        # Windows est lance directement depuis son chargeur EFI signe.
-        $gosGrubConfig = @'
-set timeout=10
-set default=0
-
-menuentry "GOS - Demarrer le systeme" {
-    search --no-floppy --file --set=gosdisk /GOS-V1-amd64.iso
-    if [ -z "$gosdisk" ]; then
-        echo "ISO GOS introuvable sur le disque Windows."
-        sleep 8
-    else
-        loopback gosiso ($gosdisk)/GOS-V1-amd64.iso
-        linux (gosiso)/live/vmlinuz boot=live components findiso=/GOS-V1-amd64.iso quiet splash persistence
-        initrd (gosiso)/live/initrd.img
-        boot
-    fi
-}
-
-menuentry "Windows" {
-    search --no-floppy --file --set=esp /EFI/Microsoft/Boot/bootmgfw.efi
-    chainloader ($esp)/EFI/Microsoft/Boot/bootmgfw.efi
-    boot
-}
-'@
-        Set-Content -LiteralPath (Join-Path $debianConfigDirectory 'grub.cfg') -Value $gosGrubConfig -Encoding ASCII
-
-        $backupPath = Join-Path $WorkDir ("GOS-BCD-backup-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.bcd')
-        Run-External 'bcdedit.exe' @('/export', $backupPath)
-
-        $createOutput = & bcdedit.exe /create /d 'GOS' /application BOOTAPP 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            throw "Windows n-a pas pu creer l-entree GOS : $createOutput"
-        }
-
-        $guidMatch = [regex]::Match(($createOutput -join [Environment]::NewLine), '\{[0-9a-fA-F-]{36}\}')
-        if (-not $guidMatch.Success) {
-            throw 'Identifiant de demarrage GOS introuvable.'
-        }
-        $createdGuid = $guidMatch.Value
-
-        try {
-            Run-External 'bcdedit.exe' @('/set', $createdGuid, 'device', "partition=$EspLetter")
-            Run-External 'bcdedit.exe' @('/set', $createdGuid, 'path', '\EFI\GOS\shimx64.efi')
-            # Ne jamais demander a Windows Boot Manager de charger shim Linux :
-            # c'est ce chainage qui provoque 0xc000007b. L'UEFI lance shim directement.
-            # GOS passe en premier ; GRUB propose ensuite GOS ou Windows.
-            Run-External 'bcdedit.exe' @('/set', '{fwbootmgr}', 'displayorder', $createdGuid, '/addfirst')
-            Run-External 'bcdedit.exe' @('/set', '{fwbootmgr}', 'timeout', '10')
-        } catch {
-            & bcdedit.exe /delete $createdGuid /cleanup | Out-Null
-            $createdGuid = $null
-            throw
-        }
-
-        $StatusLabel.Text = 'GOS est pret. Redemarre le PC et choisis GOS.'
-        $ProgressBar.Style = 'Continuous'
-        $ProgressBar.Value = 100
-
-        [System.Windows.Forms.MessageBox]::Show(
-            "GOS a ete ajoute au demarrage UEFI. Le menu GRUB proposera GOS et Windows." + [Environment]::NewLine + [Environment]::NewLine +
-            "Au redemarrage, le firmware lancera GOS. Dans le menu GRUB, choisis GOS ou Windows. Une fois sur le bureau GOS, clique sur Installer GOS pour lancer l-installation." + [Environment]::NewLine + [Environment]::NewLine +
-            "Aucune partition Windows n-a ete redimensionnee ni formatee.",
-            'GOS Setup - pret', 'OK', 'Information'
-        ) | Out-Null
-    } finally {
-        Dismount-DiskImage -ImagePath $IsoPath -ErrorAction SilentlyContinue
-        if ($assignedByGos -and $efiPartition) {
-            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($script:EspLetter + '\') -ErrorAction SilentlyContinue
-        }
-        if ($createdGuid) {
-            # L-entree est conservee uniquement si toute sa configuration a reussi.
-        } elseif ($bootFileCopied -and $espMounted) {
-            # Le dossier EFI peut rester sans entree ; il ne modifie pas les partitions.
-        }
-    }
-}
-
-function Get-GosBootEntryGuids {
-    # Lire tout le magasin BCD, pas seulement les entrees firmware actives.
-    # Une entree GOS orpheline peut exister dans le magasin sans apparaitre
-    # dans /enum firmware : c'etait la cause du bouton de retrait inoperant.
-    $allEntries = & bcdedit.exe /enum all /v 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Impossible de lire le magasin de demarrage Windows.'
-    }
-
-    $identifiers = [regex]::Matches(($allEntries -join [Environment]::NewLine), '(?i)\{[0-9a-f-]{36}\}') |
-        ForEach-Object { $_.Value } | Select-Object -Unique
-    $foundGuids = @()
-
-    foreach ($candidate in $identifiers) {
-        $entry = & bcdedit.exe /enum $candidate /v 2>&1
-        if ($LASTEXITCODE -ne 0) { continue }
-        $entryText = $entry -join [Environment]::NewLine
-        $isGosDescription = $entryText -match '(?im)^\s*description\s+GOS\s*$'
-        $isGosLoader = $entryText -match '(?im)^\s*path\s+\\EFI\\GOS\\shimx64\.efi\s*$'
-        if ($isGosDescription -and $isGosLoader) {
-            $foundGuids += $candidate
-        }
-    }
-    return @($foundGuids | Select-Object -Unique)
-}
-
-function Remove-GosBoot {
-    $guids = @(Get-GosBootEntryGuids)
-    if ($guids.Count -eq 0) {
-        throw 'Aucune entree GOS identifiee dans le magasin de demarrage Windows. Aucune modification effectuee.'
-    }
-
-    $answer = [System.Windows.Forms.MessageBox]::Show(
-        "Retirer les entrees GOS identifiees ? Seuls les objets de demarrage GOS et les fichiers EFI GOS seront retires.",
-        'Retirer le demarrage Live', 'YesNo', 'Warning'
-    )
-    if ($answer -ne 'Yes') { return }
-
-    $systemDriveLetter = $env:SystemDrive.TrimEnd(':')
-    $windowsPartition = Get-Partition -DriveLetter $systemDriveLetter -ErrorAction Stop
-    $efiPartitions = @(Get-Partition -DiskNumber $windowsPartition.DiskNumber -ErrorAction Stop |
-        Where-Object { $_.GptType -eq '{C12A7328-F81F-11D2-BA4B-00A0C93EC93B}' })
-    if ($efiPartitions.Count -ne 1) {
-        throw 'Impossible d-identifier la partition EFI de Windows. Aucune entree supprimee.'
-    }
-
-    $efiPartition = $efiPartitions[0]
-    $cleanupLetter = $null
-    $assignedByGos = $false
-
-    try {
-        if ($efiPartition.DriveLetter) {
-            $cleanupLetter = ([string]$efiPartition.DriveLetter) + ':'
-        } else {
-            $usedLetters = @(
-                Get-Volume -ErrorAction Stop |
-                    Where-Object { $_.DriveLetter } |
-                    ForEach-Object { ([string]$_.DriveLetter).ToUpperInvariant() }
-            )
-            $usedLetters += @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
-            $freeLetter = @('Z','Y','X','W','V','U','T','S','R','Q','P','O','N','M','L','K','J','I','H','G','F','E','D') |
-                Where-Object { $_ -notin $usedLetters } |
-                Select-Object -First 1
-            if (-not $freeLetter) { throw 'Aucune lettre libre pour acceder a la partition EFI.' }
-            Add-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($freeLetter + ':\') -ErrorAction Stop
-            $cleanupLetter = $freeLetter + ':'
-            $assignedByGos = $true
-        }
-
-        if (-not (Test-Path -LiteralPath (Join-Path $cleanupLetter 'EFI'))) {
-            throw 'La partition EFI n-est pas accessible. Aucune entree supprimee.'
-        }
-
-        foreach ($guid in $guids) {
-            $entry = & bcdedit.exe /enum $guid /v 2>&1
-            $entryText = $entry -join [Environment]::NewLine
-            $isGosDescription = $entryText -match '(?im)^\s*description\s+GOS\s*$'
-            $isGosLoader = $entryText -match '(?im)^\s*path\s+\\EFI\\GOS\\shimx64\.efi\s*$'
-            if ($LASTEXITCODE -ne 0 -or -not $isGosDescription -or -not $isGosLoader) {
-                throw 'Une entree a change depuis sa detection. Aucune suppression supplementaire effectuee.'
-            }
-
-            # Retirer l'entree des deux listes possibles avant de supprimer l'objet.
-            & bcdedit.exe /displayorder $guid /remove 2>&1 | Out-Null
-            & bcdedit.exe /set '{fwbootmgr}' displayorder $guid /remove 2>&1 | Out-Null
-            Run-External 'bcdedit.exe' @('/delete', $guid, '/cleanup')
-        }
-
-        $gosDirectory = Join-Path $cleanupLetter 'EFI\GOS'
-        if (Test-Path -LiteralPath $gosDirectory) {
-            foreach ($file in @('shimx64.efi', 'grubx64.efi', 'GOSBOOT.EFI')) {
-                $path = Join-Path $gosDirectory $file
-                if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
-            }
-            if ((Get-ChildItem -LiteralPath $gosDirectory -Force | Measure-Object).Count -eq 0) {
-                Remove-Item -LiteralPath $gosDirectory -Force
-            }
-        }
-
-        $debianDirectory = Join-Path $cleanupLetter 'EFI\debian'
-        $gosConfig = Join-Path $debianDirectory 'grub.cfg'
-        if (Test-Path -LiteralPath $gosConfig) {
-            $configText = Get-Content -LiteralPath $gosConfig -Raw
-            if ($configText -match 'GOS-V1-amd64\.iso') {
-                Remove-Item -LiteralPath $gosConfig -Force
-                if ((Get-ChildItem -LiteralPath $debianDirectory -Force | Measure-Object).Count -eq 0) {
-                    Remove-Item -LiteralPath $debianDirectory -Force
-                }
-            }
-        }
-    } finally {
-        if ($assignedByGos -and $cleanupLetter) {
-            Remove-PartitionAccessPath -DiskNumber $efiPartition.DiskNumber -PartitionNumber $efiPartition.PartitionNumber -AccessPath ($cleanupLetter + '\') -ErrorAction SilentlyContinue
-        }
-    }
-
+    $StatusLabel.Text = 'GOS est pret a etre lance dans une fenetre Windows.'
+    $ProgressBar.Style = 'Continuous'
+    $ProgressBar.Value = 100
     [System.Windows.Forms.MessageBox]::Show(
-        'Les entrees GOS identifiees ont ete retirees. Windows et ses partitions sont conserves.',
-        'GOS Setup', 'OK', 'Information'
+        "GOS est pret. Tu peux utiliser les commandes :" + [Environment]::NewLine + [Environment]::NewLine +
+        "gos on     : ouvrir GOS dans une fenetre" + [Environment]::NewLine +
+        "gos off    : fermer GOS" + [Environment]::NewLine +
+        "gos status : verifier son etat" + [Environment]::NewLine + [Environment]::NewLine +
+        "Le premier lancement installe QEMU une seule fois. Aucun redemarrage de Windows, aucune modification du menu de demarrage et aucun acces aux disques Windows depuis GOS.",
+        'GOS Setup - pret', 'OK', 'Information'
     ) | Out-Null
+}
+
+function Install-GosCommands {
+    $installDirectory = Join-Path $env:ProgramFiles 'GOS'
+    $controlSource = Join-Path $PSScriptRoot 'GOS-Control.ps1'
+    $commandSource = Join-Path $PSScriptRoot 'gos.cmd'
+    if (-not (Test-Path -LiteralPath $controlSource) -or -not (Test-Path -LiteralPath $commandSource)) {
+        throw 'Les fichiers de commandes GOS sont absents du programme. Telecharge la derniere version de GOS Setup.'
+    }
+
+    New-Item -ItemType Directory -Force -Path $installDirectory | Out-Null
+    Copy-Item -LiteralPath $controlSource -Destination (Join-Path $installDirectory 'GOS-Control.ps1') -Force
+    Copy-Item -LiteralPath $commandSource -Destination (Join-Path $installDirectory 'gos.cmd') -Force
+
+    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $normalizedTarget = $installDirectory.TrimEnd('\')
+    $pathExists = @($machinePath -split ';' | Where-Object { $_.Trim().TrimEnd('\') -ieq $normalizedTarget }).Count -gt 0
+    if (-not $pathExists) {
+        $newPath = if ([string]::IsNullOrWhiteSpace($machinePath)) { $installDirectory } else { $machinePath.TrimEnd(';') + ';' + $installDirectory }
+        [Environment]::SetEnvironmentVariable('Path', $newPath, 'Machine')
+    }
+    if ($env:Path -notlike "*$installDirectory*") { $env:Path += ';' + $installDirectory }
 }
 
 # Journal local pour que toute erreur reste visible et exploitable.
@@ -435,7 +178,7 @@ if (-not (Test-Admin)) {
 }
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'GOS Setup'
+$form.Text = 'GOS Setup - lancement sans redemarrage'
 $form.Size = New-Object System.Drawing.Size(620, 420)
 $form.StartPosition = 'CenterScreen'
 $form.BackColor = [Drawing.Color]::FromArgb(16, 24, 39)
@@ -443,20 +186,20 @@ $form.ForeColor = [Drawing.Color]::White
 $form.Font = New-Object Drawing.Font('Segoe UI', 10)
 
 $title = New-Object Windows.Forms.Label
-$title.Text = 'Installer GOS a cote de Windows'
+$title.Text = 'Tester GOS dans une fenetre Windows'
 $title.Font = New-Object Drawing.Font('Segoe UI', 19, [Drawing.FontStyle]::Bold)
 $title.Location = New-Object Drawing.Point(28, 22)
 $title.Size = New-Object Drawing.Size(550, 42)
 $form.Controls.Add($title)
 
 $description = New-Object Windows.Forms.Label
-$description.Text = 'GOS Setup verifie le PC, telecharge GOS et ajoute son demarrage au menu UEFI. GRUB proposera GOS ou Windows. Aucune partition n-est modifiee.'
+$description.Text = 'GOS Setup prepare GOS pour le lancer dans une fenetre Windows. Aucun redemarrage, aucune modification du menu de demarrage et aucune partition touchee.'
 $description.Location = New-Object Drawing.Point(30, 82)
 $description.Size = New-Object Drawing.Size(540, 70)
 $form.Controls.Add($description)
 
 $warning = New-Object Windows.Forms.Label
-$warning.Text = 'Version de test : UEFI requis. Secure Boot reste active : GOS utilise un demarrage UEFI signe. BitLocker ne doit pas proteger le disque systeme. Ne lance ce test que sur le Lenovo de test.'
+$warning.Text = 'GOS fonctionne en session Live virtuelle. La session est temporaire ; aucun disque Windows n-est partage avec GOS. Le premier lancement installe QEMU une seule fois.'
 $warning.Location = New-Object Drawing.Point(30, 165)
 $warning.Size = New-Object Drawing.Size(540, 85)
 $warning.ForeColor = [Drawing.Color]::FromArgb(255, 205, 120)
@@ -469,13 +212,13 @@ $progress.Style = 'Marquee'
 $form.Controls.Add($progress)
 
 $status = New-Object Windows.Forms.Label
-$status.Text = 'Pret a verifier la compatibilite.'
+$status.Text = 'Pret a preparer GOS sans redemarrer Windows.'
 $status.Location = New-Object Drawing.Point(30, 292)
 $status.Size = New-Object Drawing.Size(540, 30)
 $form.Controls.Add($status)
 
 $installButton = New-Object Windows.Forms.Button
-$installButton.Text = 'Verifier et preparer GOS'
+$installButton.Text = 'Preparer GOS (sans redemarrage)'
 $installButton.Location = New-Object Drawing.Point(285, 335)
 $installButton.Size = New-Object Drawing.Size(180, 34)
 $installButton.BackColor = [Drawing.Color]::FromArgb(67, 136, 237)
@@ -489,15 +232,15 @@ $installButton.Add_Click({
         Test-Compatibility
 
         $answer = [Windows.Forms.MessageBox]::Show(
-            'GOS Setup va telecharger environ 2,3 Go puis ajouter une entree UEFI signee au demarrage. Il ne reduit et ne formate aucune partition. Continuer ?',
-            'Confirmer la preparation', 'YesNo', 'Warning'
+            'GOS Setup va telecharger environ 2,3 Go et installer les commandes gos on, gos off et gos status. Aucun changement de partition ou de demarrage Windows ne sera effectue. Continuer ?',
+            'Confirmer la preparation', 'YesNo', 'Information'
         )
         if ($answer -ne 'Yes') {
             $status.Text = 'Operation annulee.'
             return
         }
 
-        Install-GosBoot $progress $status
+        Prepare-GosVM $progress $status
     } catch {
         Show-Error $_.Exception.Message
         $status.Text = 'Echec - aucune installation de GOS terminee.'
@@ -506,18 +249,6 @@ $installButton.Add_Click({
     }
 })
 $form.Controls.Add($installButton)
-
-$removeButton = New-Object Windows.Forms.Button
-$removeButton.Text = 'Retirer l-entree Live'
-$removeButton.Location = New-Object Drawing.Point(475, 335)
-$removeButton.Size = New-Object Drawing.Size(95, 34)
-$removeButton.BackColor = [Drawing.Color]::FromArgb(52, 68, 93)
-$removeButton.ForeColor = [Drawing.Color]::White
-$removeButton.FlatStyle = 'Flat'
-$removeButton.Add_Click({
-    try { Remove-GosBoot } catch { Show-Error $_.Exception.Message }
-})
-$form.Controls.Add($removeButton)
 
 $form.Add_Shown({
     try {
